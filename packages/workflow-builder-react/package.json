@@ -1,0 +1,27 @@
+{
+  "name": "@duradx/workflow-builder-react",
+  "version": "0.3.2",
+  "description": "Visual drag-and-drop workflow builder for React — powered by React Flow + Zustand",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./canvas": "./src/canvas/BuilderCanvas.tsx",
+    "./panels/*": "./src/panels/*.tsx",
+    "./toolbar": "./src/toolbar/BuilderToolbar.tsx",
+    "./styles.css": "./src/styles.css"
+  },
+  "peerDependencies": {
+    "@xyflow/react": "^12.0.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "zustand": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3"
+  },
+  "license": "MIT"
+}

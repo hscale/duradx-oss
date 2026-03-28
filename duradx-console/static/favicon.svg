@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DuraDX Brand Asset - Favicon
+  Version: 1.0.0
+  Created: 2026-03-10
+
+  DuraDX favicon icon for web applications, browser tabs, and bookmarks.
+  Colors: Primary Violet (#7c3aed) and Cyan (#06b6d4)
+  Usage: Browser tabs, bookmarks, GitHub avatar, package icon
+
+  Built by NetADX AI Technology Company Limited
+  https://netadx.ai
+  Open Source - MIT License
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#7c3aed;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#5b21b6;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="arcGlowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:0.9" />
+      <stop offset="100%" style="stop-color:#e0e7ff;stop-opacity:0.8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Hexagonal shield background -->
+  <polygon
+    points="32,4 56,18 56,46 32,60 8,46 8,18"
+    fill="url(#shieldGrad)"
+  />
+
+  <!-- Subtle inner highlight on shield -->
+  <polygon
+    points="32,8 52,20 52,44 32,56 12,44 12,20"
+    fill="none"
+    stroke="rgba(255,255,255,0.12)"
+    stroke-width="1"
+  />
+
+  <!-- Stylized "D" arc — represents a durable workflow arc from node to node -->
+  <!-- Vertical stroke of the D -->
+  <line
+    x1="22" y1="19"
+    x2="22" y2="45"
+    stroke="url(#arcGlowGrad)"
+    stroke-width="4"
+    stroke-linecap="round"
+  />
+
+  <!-- Curved right half of D -->
+  <path
+    d="M 22 19 C 22 19 46 20 46 32 C 46 44 22 45 22 45"
+    fill="none"
+    stroke="url(#arcGlowGrad)"
+    stroke-width="4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Workflow node dot — top checkpoint -->
+  <circle cx="22" cy="19" r="4.5" fill="#06b6d4" />
+  <circle cx="22" cy="19" r="2"   fill="#ffffff" />
+
+  <!-- Workflow node dot — bottom checkpoint -->
+  <circle cx="22" cy="45" r="4.5" fill="#06b6d4" />
+  <circle cx="22" cy="45" r="2"   fill="#ffffff" />
+</svg>

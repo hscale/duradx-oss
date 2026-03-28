@@ -1,0 +1,233 @@
+/* ============================================================
+   @duradx/workflow-builder-react — macOS 2026 Theme
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  /* Surfaces */
+  --wb-bg-primary: #ffffff;
+  --wb-bg-secondary: #f8f9fa;
+  --wb-bg-tertiary: #f0f1f3;
+  --wb-bg-glass: rgba(255, 255, 255, 0.72);
+  --wb-bg-glass-thick: rgba(255, 255, 255, 0.88);
+  --wb-bg-elevated: rgba(255, 255, 255, 0.95);
+
+  /* Text */
+  --wb-text-primary: #1d1d1f;
+  --wb-text-secondary: #6e6e73;
+  --wb-text-muted: #aeaeb2;
+  --wb-text-inverse: #ffffff;
+
+  /* Borders */
+  --wb-border: rgba(0, 0, 0, 0.06);
+  --wb-border-strong: rgba(0, 0, 0, 0.12);
+  --wb-border-focus: #007aff;
+
+  /* Brand */
+  --wb-accent: #7c3aed;
+  --wb-accent-hover: #6d28d9;
+  --wb-accent-light: rgba(124, 58, 237, 0.08);
+  --wb-accent-glow: rgba(124, 58, 237, 0.25);
+
+  /* Semantic */
+  --wb-success: #34c759;
+  --wb-warning: #ff9f0a;
+  --wb-danger: #ff3b30;
+  --wb-info: #007aff;
+
+  /* Shadows — macOS layered depth */
+  --wb-shadow-sm: 0 0.5px 1px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
+  --wb-shadow-md: 0 2px 8px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.08);
+  --wb-shadow-lg: 0 8px 24px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+  --wb-shadow-xl: 0 16px 48px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
+
+  /* Node */
+  --wb-node-bg: rgba(255, 255, 255, 0.88);
+  --wb-node-border: rgba(0, 0, 0, 0.08);
+  --wb-node-shadow: 0 2px 12px rgba(0,0,0,0.06), 0 0.5px 2px rgba(0,0,0,0.04);
+  --wb-node-shadow-hover: 0 8px 24px rgba(0,0,0,0.1), 0 2px 6px rgba(0,0,0,0.06);
+  --wb-node-radius: 14px;
+
+  /* Handle */
+  --wb-handle-bg: #ffffff;
+  --wb-handle-border: rgba(0, 0, 0, 0.2);
+  --wb-handle-size: 10px;
+
+  /* Canvas */
+  --wb-canvas-bg: #f5f5f7;
+  --wb-canvas-dot: rgba(0, 0, 0, 0.06);
+
+  /* Typography */
+  --wb-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+  --wb-font-mono: 'JetBrains Mono', 'SF Mono', monospace;
+  --wb-font-size-xs: 10px;
+  --wb-font-size-sm: 12px;
+  --wb-font-size-md: 13px;
+  --wb-font-size-lg: 15px;
+
+  /* Radius */
+  --wb-radius-sm: 6px;
+  --wb-radius-md: 10px;
+  --wb-radius-lg: 14px;
+  --wb-radius-xl: 18px;
+
+  /* Transitions */
+  --wb-transition: 180ms ease;
+
+  /* Legacy compat */
+  --color-bg-primary: var(--wb-bg-primary);
+  --color-bg-secondary: var(--wb-bg-secondary);
+  --color-bg-tertiary: var(--wb-bg-tertiary);
+  --color-text-primary: var(--wb-text-primary);
+  --color-text-secondary: var(--wb-text-secondary);
+  --color-text-muted: var(--wb-text-muted);
+  --color-border: var(--wb-border-strong);
+  --color-border-hover: var(--wb-border-strong);
+  --duradx-primary: var(--wb-accent);
+  --duradx-primary-dark: var(--wb-accent-hover);
+  --duradx-font-code: var(--wb-font-mono);
+}
+
+/* ============================================================
+   Dark Mode — macOS Sonoma-inspired
+   ============================================================ */
+.dark {
+  --wb-bg-primary: #1c1c1e;
+  --wb-bg-secondary: #2c2c2e;
+  --wb-bg-tertiary: #3a3a3c;
+  --wb-bg-glass: rgba(44, 44, 46, 0.72);
+  --wb-bg-glass-thick: rgba(44, 44, 46, 0.88);
+  --wb-bg-elevated: rgba(58, 58, 60, 0.95);
+
+  --wb-text-primary: #f5f5f7;
+  --wb-text-secondary: #a1a1a6;
+  --wb-text-muted: #636366;
+
+  --wb-border: rgba(255, 255, 255, 0.06);
+  --wb-border-strong: rgba(255, 255, 255, 0.12);
+
+  --wb-accent: #a78bfa;
+  --wb-accent-hover: #8b5cf6;
+  --wb-accent-light: rgba(167, 139, 250, 0.12);
+  --wb-accent-glow: rgba(167, 139, 250, 0.3);
+
+  --wb-shadow-sm: 0 0.5px 1px rgba(0,0,0,0.2), 0 1px 2px rgba(0,0,0,0.3);
+  --wb-shadow-md: 0 2px 8px rgba(0,0,0,0.3), 0 1px 3px rgba(0,0,0,0.2);
+  --wb-shadow-lg: 0 8px 24px rgba(0,0,0,0.4), 0 2px 6px rgba(0,0,0,0.2);
+  --wb-shadow-xl: 0 16px 48px rgba(0,0,0,0.5), 0 4px 12px rgba(0,0,0,0.3);
+
+  --wb-node-bg: rgba(44, 44, 46, 0.85);
+  --wb-node-border: rgba(255, 255, 255, 0.08);
+  --wb-node-shadow: 0 2px 12px rgba(0,0,0,0.3), 0 0.5px 2px rgba(0,0,0,0.2);
+  --wb-node-shadow-hover: 0 8px 24px rgba(0,0,0,0.4), 0 2px 6px rgba(0,0,0,0.2);
+
+  --wb-handle-bg: #3a3a3c;
+  --wb-handle-border: rgba(255, 255, 255, 0.2);
+
+  --wb-canvas-bg: #1c1c1e;
+  --wb-canvas-dot: rgba(255, 255, 255, 0.04);
+
+  --color-bg-primary: var(--wb-bg-primary);
+  --color-bg-secondary: var(--wb-bg-secondary);
+  --color-bg-tertiary: var(--wb-bg-tertiary);
+  --color-text-primary: var(--wb-text-primary);
+  --color-text-secondary: var(--wb-text-secondary);
+  --color-text-muted: var(--wb-text-muted);
+  --color-border: var(--wb-border-strong);
+  --duradx-primary: var(--wb-accent);
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+.workflow-builder * {
+  font-family: var(--wb-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ============================================================
+   React Flow Overrides — macOS Glass
+   ============================================================ */
+.workflow-builder .react-flow {
+  background: var(--wb-canvas-bg) !important;
+}
+
+.workflow-builder .react-flow__background {
+  opacity: 0.5;
+}
+
+.workflow-builder .react-flow__controls {
+  border-radius: var(--wb-radius-lg);
+  border: 1px solid var(--wb-border);
+  background: var(--wb-bg-glass-thick);
+  backdrop-filter: blur(20px) saturate(1.8);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: var(--wb-shadow-md);
+  overflow: hidden;
+}
+
+.workflow-builder .react-flow__controls button {
+  border: none;
+  border-bottom: 1px solid var(--wb-border);
+  background: transparent;
+  color: var(--wb-text-secondary);
+  width: 32px;
+  height: 32px;
+}
+
+.workflow-builder .react-flow__controls button:hover {
+  background: var(--wb-accent-light);
+  color: var(--wb-accent);
+}
+
+.workflow-builder .react-flow__controls button:last-child {
+  border-bottom: none;
+}
+
+.workflow-builder .react-flow__controls button svg {
+  fill: currentColor;
+}
+
+.workflow-builder .react-flow__minimap {
+  border-radius: var(--wb-radius-lg);
+  border: 1px solid var(--wb-border);
+  background: var(--wb-bg-glass-thick);
+  backdrop-filter: blur(20px) saturate(1.8);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  box-shadow: var(--wb-shadow-md);
+  overflow: hidden;
+}
+
+.workflow-builder .react-flow__connection-line {
+  stroke: var(--wb-accent);
+  stroke-width: 2;
+}
+
+.workflow-builder .react-flow__edge-path {
+  transition: stroke 180ms ease;
+}
+
+/* ============================================================
+   Animations
+   ============================================================ */
+@keyframes typing-bounce {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-4px); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

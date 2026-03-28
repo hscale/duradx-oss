@@ -1,0 +1,410 @@
+# Incident Response Workflow
+#
+# This workflow handles automated incident response:
+# 1. Receive and classify incident
+# 2. Create incident ticket
+# 3. Alert on-call responders
+# 4. Escalate if not acknowledged
+# 5. Coordinate response actions
+# 6. Track resolution progress
+# 7. Generate post-incident report
+#
+# Usage:
+#   duradx workflow run --file incident-response.yaml --input '{"alert_id": "ALT-12345", "service": "api-gateway", "severity": "critical", "title": "High error rate detected", "source": "datadog"}'
+
+name: incident_response
+description: Automated incident response with escalation and coordination
+max_retries: 5
+
+steps:
+  # Step 1: Classify and enrich incident
+  - name: classify_incident
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/incidents/classify"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.INCIDENT_API_KEY}"
+      body:
+        alert_id: "${input.alert_id}"
+        service: "${input.service}"
+        severity: "${input.severity}"
+        title: "${input.title}"
+        source: "${input.source}"
+        timestamp: "${input.timestamp}"
+    timeout_ms: 10000
+
+  # Step 2: Create incident ticket
+  - name: create_incident
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/incidents"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.INCIDENT_API_KEY}"
+      body:
+        alert_id: "${input.alert_id}"
+        service: "${input.service}"
+        severity: "${steps.classify_incident.severity}"
+        priority: "${steps.classify_incident.priority}"
+        title: "${input.title}"
+        description: "${steps.classify_incident.enriched_description}"
+        affected_services: "${steps.classify_incident.affected_services}"
+        runbook_url: "${steps.classify_incident.runbook_url}"
+        status: "triggered"
+    timeout_ms: 10000
+
+  # Step 3: Log incident creation
+  - name: log_incident_created
+    type: log
+    config:
+      level: info
+      message: "Incident ${steps.create_incident.incident_id} created for ${input.service} - ${input.title}"
+
+  # Step 4: Get on-call responders
+  - name: get_oncall
+    type: http
+    config:
+      method: GET
+      url: "https://api.example.com/oncall/schedule?service=${input.service}&escalation_level=1"
+      headers:
+        Authorization: "Bearer ${env.ONCALL_API_KEY}"
+    timeout_ms: 10000
+
+  # Step 5: Page primary on-call
+  - name: page_oncall
+    type: http
+    config:
+      method: POST
+      url: "https://api.pagerduty.com/incidents"
+      headers:
+        Content-Type: application/json
+        Authorization: "Token token=${env.PAGERDUTY_API_KEY}"
+      body:
+        incident:
+          type: "incident"
+          title: "[${steps.classify_incident.priority}] ${input.title}"
+          service:
+            id: "${env.PAGERDUTY_SERVICE_ID}"
+            type: "service_reference"
+          urgency: "${steps.classify_incident.pagerduty_urgency}"
+          body:
+            type: "incident_body"
+            details: "Service: ${input.service}\nIncident ID: ${steps.create_incident.incident_id}\nRunbook: ${steps.classify_incident.runbook_url}"
+    timeout_ms: 15000
+    retry:
+      max_retries: 3
+      base_interval_ms: 2000
+
+  # Step 6: Alert Slack channel
+  - name: alert_slack
+    type: http
+    config:
+      method: POST
+      url: "${env.SLACK_WEBHOOK_URL}"
+      headers:
+        Content-Type: application/json
+      body:
+        channel: "#incidents"
+        username: "Incident Bot"
+        icon_emoji: ":rotating_light:"
+        attachments:
+          - color: "${steps.classify_incident.slack_color}"
+            title: "${steps.classify_incident.priority}: ${input.title}"
+            title_link: "https://incidents.example.com/${steps.create_incident.incident_id}"
+            fields:
+              - title: "Service"
+                value: "${input.service}"
+                short: true
+              - title: "Severity"
+                value: "${steps.classify_incident.severity}"
+                short: true
+              - title: "On-Call"
+                value: "${steps.get_oncall.primary.name}"
+                short: true
+              - title: "Status"
+                value: "Triggered"
+                short: true
+            footer: "Alert ID: ${input.alert_id} | Source: ${input.source}"
+    timeout_ms: 5000
+
+  # Step 7: Create Slack incident channel
+  - name: create_incident_channel
+    type: http
+    config:
+      method: POST
+      url: "https://slack.com/api/conversations.create"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.SLACK_BOT_TOKEN}"
+      body:
+        name: "inc-${steps.create_incident.incident_id}"
+        is_private: false
+    timeout_ms: 10000
+
+  # Step 8: Invite responders to channel
+  - name: invite_responders
+    type: http
+    config:
+      method: POST
+      url: "https://slack.com/api/conversations.invite"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.SLACK_BOT_TOKEN}"
+      body:
+        channel: "${steps.create_incident_channel.channel.id}"
+        users: "${steps.get_oncall.slack_user_ids}"
+    timeout_ms: 10000
+
+  # Step 9: Post incident details to channel
+  - name: post_incident_details
+    type: http
+    config:
+      method: POST
+      url: "https://slack.com/api/chat.postMessage"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.SLACK_BOT_TOKEN}"
+      body:
+        channel: "${steps.create_incident_channel.channel.id}"
+        blocks:
+          - type: "header"
+            text:
+              type: "plain_text"
+              text: "Incident: ${input.title}"
+          - type: "section"
+            fields:
+              - type: "mrkdwn"
+                text: "*Service:* ${input.service}"
+              - type: "mrkdwn"
+                text: "*Severity:* ${steps.classify_incident.severity}"
+              - type: "mrkdwn"
+                text: "*Priority:* ${steps.classify_incident.priority}"
+              - type: "mrkdwn"
+                text: "*On-Call:* <@${steps.get_oncall.primary.slack_id}>"
+          - type: "section"
+            text:
+              type: "mrkdwn"
+              text: "*Description:*\n${steps.classify_incident.enriched_description}"
+          - type: "actions"
+            elements:
+              - type: "button"
+                text:
+                  type: "plain_text"
+                  text: "View Runbook"
+                url: "${steps.classify_incident.runbook_url}"
+              - type: "button"
+                text:
+                  type: "plain_text"
+                  text: "View Dashboard"
+                url: "${steps.classify_incident.dashboard_url}"
+              - type: "button"
+                text:
+                  type: "plain_text"
+                  text: "Acknowledge"
+                action_id: "ack_incident_${steps.create_incident.incident_id}"
+                style: "primary"
+    timeout_ms: 10000
+
+  # Step 10: Wait for acknowledgment
+  - name: wait_for_ack
+    type: sleep
+    config:
+      duration_ms: 300000
+
+  # Step 11: Check acknowledgment status
+  - name: check_ack_status
+    type: http
+    config:
+      method: GET
+      url: "https://api.example.com/incidents/${steps.create_incident.incident_id}"
+      headers:
+        Authorization: "Bearer ${env.INCIDENT_API_KEY}"
+    timeout_ms: 10000
+
+  # Step 12: Escalate if not acknowledged
+  - name: escalation_check
+    type: condition
+    config:
+      condition: "${steps.check_ack_status.status} == triggered"
+      then_steps:
+        - name: log_escalating
+          type: log
+          config:
+            level: warn
+            message: "Incident ${steps.create_incident.incident_id} not acknowledged, escalating..."
+
+        - name: get_escalation_contacts
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/oncall/schedule?service=${input.service}&escalation_level=2"
+            headers:
+              Authorization: "Bearer ${env.ONCALL_API_KEY}"
+          timeout_ms: 10000
+
+        - name: page_escalation
+          type: http
+          config:
+            method: POST
+            url: "https://api.pagerduty.com/incidents/${steps.page_oncall.incident.id}/escalate"
+            headers:
+              Content-Type: application/json
+              Authorization: "Token token=${env.PAGERDUTY_API_KEY}"
+            body:
+              escalation_level: 2
+          timeout_ms: 15000
+
+        - name: notify_escalation
+          type: http
+          config:
+            method: POST
+            url: "https://slack.com/api/chat.postMessage"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.SLACK_BOT_TOKEN}"
+            body:
+              channel: "${steps.create_incident_channel.channel.id}"
+              text: ":warning: Incident escalated to Level 2. Paging ${steps.escalation_check.get_escalation_contacts.primary.name}"
+          timeout_ms: 5000
+      else_steps:
+        - name: log_acknowledged
+          type: log
+          config:
+            level: info
+            message: "Incident ${steps.create_incident.incident_id} acknowledged by ${steps.check_ack_status.acknowledged_by}"
+
+  # Step 13: Start automated diagnostics
+  - name: run_diagnostics
+    type: parallel
+    config:
+      steps:
+        - name: collect_metrics
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/diagnostics/metrics"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.DIAGNOSTICS_API_KEY}"
+            body:
+              service: "${input.service}"
+              time_range: "30m"
+              metrics:
+                - "error_rate"
+                - "latency_p99"
+                - "request_count"
+                - "cpu_usage"
+                - "memory_usage"
+          timeout_ms: 60000
+
+        - name: collect_logs
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/diagnostics/logs"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.DIAGNOSTICS_API_KEY}"
+            body:
+              service: "${input.service}"
+              time_range: "30m"
+              level: "error"
+              limit: 100
+          timeout_ms: 60000
+
+        - name: check_dependencies
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/services/${input.service}/dependencies/health"
+            headers:
+              Authorization: "Bearer ${env.SERVICE_API_KEY}"
+          timeout_ms: 30000
+
+  # Step 14: Post diagnostics to channel
+  - name: post_diagnostics
+    type: http
+    config:
+      method: POST
+      url: "https://slack.com/api/chat.postMessage"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.SLACK_BOT_TOKEN}"
+      body:
+        channel: "${steps.create_incident_channel.channel.id}"
+        text: "*Automated Diagnostics Complete*"
+        attachments:
+          - color: "#0066cc"
+            title: "Metrics Summary"
+            fields:
+              - title: "Error Rate"
+                value: "${steps.run_diagnostics.collect_metrics.error_rate}"
+                short: true
+              - title: "P99 Latency"
+                value: "${steps.run_diagnostics.collect_metrics.latency_p99}ms"
+                short: true
+              - title: "CPU Usage"
+                value: "${steps.run_diagnostics.collect_metrics.cpu_usage}%"
+                short: true
+              - title: "Memory Usage"
+                value: "${steps.run_diagnostics.collect_metrics.memory_usage}%"
+                short: true
+          - color: "#cc6600"
+            title: "Recent Errors"
+            text: "${steps.run_diagnostics.collect_logs.summary}"
+          - color: "#00cc66"
+            title: "Dependency Health"
+            text: "${steps.run_diagnostics.check_dependencies.summary}"
+    timeout_ms: 10000
+
+  # Step 15: Update incident with diagnostics
+  - name: update_incident
+    type: http
+    config:
+      method: PATCH
+      url: "https://api.example.com/incidents/${steps.create_incident.incident_id}"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.INCIDENT_API_KEY}"
+      body:
+        diagnostics:
+          metrics: "${steps.run_diagnostics.collect_metrics}"
+          logs_url: "${steps.run_diagnostics.collect_logs.logs_url}"
+          dependency_health: "${steps.run_diagnostics.check_dependencies}"
+        status: "investigating"
+    timeout_ms: 10000
+
+  # Step 16: Schedule status check workflow
+  - name: schedule_status_check
+    type: workflow
+    config:
+      workflow_name: "incident_status_check"
+      input:
+        incident_id: "${steps.create_incident.incident_id}"
+        channel_id: "${steps.create_incident_channel.channel.id}"
+        check_interval_minutes: 15
+        max_checks: 24
+      wait: false
+
+  # Step 17: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        incident_id: "${steps.create_incident.incident_id}"
+        pagerduty_incident_id: "${steps.page_oncall.incident.id}"
+        slack_channel: "${steps.create_incident_channel.channel.name}"
+        slack_channel_id: "${steps.create_incident_channel.channel.id}"
+        service: "${input.service}"
+        severity: "${steps.classify_incident.severity}"
+        priority: "${steps.classify_incident.priority}"
+        oncall_primary: "${steps.get_oncall.primary.name}"
+        status: "investigating"
+        runbook_url: "${steps.classify_incident.runbook_url}"
+        diagnostics_collected: true
+
+output: "${steps.build_response}"

@@ -1,0 +1,356 @@
+# Scheduled Cleanup Workflow
+#
+# This workflow performs scheduled maintenance tasks:
+# - Clean up expired sessions
+# - Archive old records
+# - Delete temporary files
+# - Vacuum database tables
+# - Send cleanup summary report
+#
+# Schedule setup in Rust:
+#   ctx.schedule_workflow("scheduled_cleanup", "0 3 * * *").await?;  // Every day at 03:00
+#
+# Or run manually:
+#   duradx workflow run --file scheduled-cleanup.yaml --input '{"retention_days": 30, "dry_run": false}'
+
+name: scheduled_cleanup
+description: Scheduled maintenance and cleanup tasks
+max_retries: 3
+
+steps:
+  # Step 1: Initialize cleanup parameters
+  - name: init_cleanup
+    type: transform
+    config:
+      output:
+        job_id: "CLEANUP-${input.timestamp}"
+        retention_days: "${input.retention_days}"
+        dry_run: "${input.dry_run}"
+        started_at: "${input.timestamp}"
+        cutoff_date: "${input.cutoff_date}"
+
+  # Step 2: Log cleanup start
+  - name: log_start
+    type: log
+    config:
+      level: info
+      message: "Starting scheduled cleanup job ${steps.init_cleanup.job_id}, retention: ${steps.init_cleanup.retention_days} days, dry_run: ${steps.init_cleanup.dry_run}"
+
+  # Step 3: Create cleanup job record
+  - name: create_job_record
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/maintenance/jobs"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+      body:
+        job_id: "${steps.init_cleanup.job_id}"
+        job_type: "scheduled_cleanup"
+        retention_days: "${steps.init_cleanup.retention_days}"
+        dry_run: "${steps.init_cleanup.dry_run}"
+        status: "running"
+    timeout_ms: 10000
+
+  # Step 4: Run cleanup tasks in parallel
+  - name: cleanup_tasks
+    type: parallel
+    config:
+      steps:
+        # Clean up expired sessions
+        - name: cleanup_sessions
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/maintenance/sessions/cleanup"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+            body:
+              cutoff_date: "${steps.init_cleanup.cutoff_date}"
+              dry_run: "${steps.init_cleanup.dry_run}"
+          timeout_ms: 300000
+          retry:
+            max_retries: 2
+            base_interval_ms: 5000
+
+        # Archive old audit logs
+        - name: archive_audit_logs
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/maintenance/audit-logs/archive"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+            body:
+              retention_days: "${steps.init_cleanup.retention_days}"
+              destination: "s3://backups/audit-logs/"
+              compression: "gzip"
+              dry_run: "${steps.init_cleanup.dry_run}"
+          timeout_ms: 600000
+          retry:
+            max_retries: 2
+            base_interval_ms: 10000
+
+        # Delete temporary files
+        - name: cleanup_temp_files
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/maintenance/storage/cleanup"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+            body:
+              paths:
+                - "/tmp/uploads"
+                - "/tmp/exports"
+                - "/tmp/cache"
+              max_age_hours: 24
+              dry_run: "${steps.init_cleanup.dry_run}"
+          timeout_ms: 300000
+          retry:
+            max_retries: 2
+            base_interval_ms: 5000
+
+        # Clean up expired tokens
+        - name: cleanup_tokens
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/maintenance/tokens/cleanup"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+            body:
+              token_types:
+                - "refresh_token"
+                - "password_reset"
+                - "email_verification"
+                - "api_key"
+              dry_run: "${steps.init_cleanup.dry_run}"
+          timeout_ms: 120000
+
+        # Archive completed workflows
+        - name: archive_workflows
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/maintenance/workflows/archive"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+            body:
+              retention_days: "${steps.init_cleanup.retention_days}"
+              statuses:
+                - "completed"
+                - "failed"
+                - "cancelled"
+              dry_run: "${steps.init_cleanup.dry_run}"
+          timeout_ms: 600000
+
+        # Clean up orphaned records
+        - name: cleanup_orphans
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/maintenance/orphans/cleanup"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+            body:
+              tables:
+                - "order_items"
+                - "notification_logs"
+                - "file_attachments"
+              dry_run: "${steps.init_cleanup.dry_run}"
+          timeout_ms: 300000
+
+  # Step 5: Aggregate cleanup results
+  - name: aggregate_results
+    type: transform
+    config:
+      output:
+        job_id: "${steps.init_cleanup.job_id}"
+        dry_run: "${steps.init_cleanup.dry_run}"
+        results:
+          sessions:
+            deleted: "${steps.cleanup_tasks.cleanup_sessions.deleted_count}"
+            freed_mb: "${steps.cleanup_tasks.cleanup_sessions.freed_mb}"
+          audit_logs:
+            archived: "${steps.cleanup_tasks.archive_audit_logs.archived_count}"
+            archive_size_mb: "${steps.cleanup_tasks.archive_audit_logs.archive_size_mb}"
+          temp_files:
+            deleted: "${steps.cleanup_tasks.cleanup_temp_files.deleted_count}"
+            freed_mb: "${steps.cleanup_tasks.cleanup_temp_files.freed_mb}"
+          tokens:
+            deleted: "${steps.cleanup_tasks.cleanup_tokens.deleted_count}"
+          workflows:
+            archived: "${steps.cleanup_tasks.archive_workflows.archived_count}"
+          orphans:
+            deleted: "${steps.cleanup_tasks.cleanup_orphans.deleted_count}"
+        total_freed_mb: "${steps.cleanup_tasks.cleanup_sessions.freed_mb + steps.cleanup_tasks.cleanup_temp_files.freed_mb}"
+
+  # Step 6: Run database vacuum (if not dry run)
+  - name: check_vacuum
+    type: condition
+    config:
+      condition: "${steps.init_cleanup.dry_run} == false"
+      then_steps:
+        - name: vacuum_database
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/maintenance/database/vacuum"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+            body:
+              tables:
+                - "sessions"
+                - "audit_logs"
+                - "workflow_status"
+                - "operation_outputs"
+              analyze: true
+          timeout_ms: 600000
+      else_steps:
+        - name: log_skip_vacuum
+          type: log
+          config:
+            level: info
+            message: "Skipping database vacuum in dry run mode"
+
+  # Step 7: Update database statistics
+  - name: update_stats
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/maintenance/database/analyze"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+      body:
+        full_analyze: false
+    timeout_ms: 300000
+
+  # Step 8: Get storage metrics after cleanup
+  - name: get_storage_metrics
+    type: http
+    config:
+      method: GET
+      url: "https://api.example.com/metrics/storage"
+      headers:
+        Authorization: "Bearer ${env.METRICS_API_KEY}"
+    timeout_ms: 30000
+
+  # Step 9: Update job record
+  - name: update_job_record
+    type: http
+    config:
+      method: PATCH
+      url: "https://api.example.com/maintenance/jobs/${steps.create_job_record.id}"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.MAINTENANCE_API_KEY}"
+      body:
+        status: "completed"
+        results: "${steps.aggregate_results.results}"
+        total_freed_mb: "${steps.aggregate_results.total_freed_mb}"
+        completed_at: "${input.timestamp}"
+    timeout_ms: 10000
+
+  # Step 10: Send summary notification
+  - name: send_notification
+    type: http
+    config:
+      method: POST
+      url: "${env.SLACK_WEBHOOK_URL}"
+      headers:
+        Content-Type: application/json
+      body:
+        channel: "#ops-maintenance"
+        username: "Cleanup Bot"
+        icon_emoji: ":broom:"
+        attachments:
+          - color: "#36a64f"
+            title: "Scheduled Cleanup Completed"
+            fields:
+              - title: "Job ID"
+                value: "${steps.init_cleanup.job_id}"
+                short: true
+              - title: "Mode"
+                value: "${steps.init_cleanup.dry_run} == true ? 'Dry Run' : 'Live'"
+                short: true
+              - title: "Sessions Cleaned"
+                value: "${steps.aggregate_results.results.sessions.deleted}"
+                short: true
+              - title: "Audit Logs Archived"
+                value: "${steps.aggregate_results.results.audit_logs.archived}"
+                short: true
+              - title: "Temp Files Deleted"
+                value: "${steps.aggregate_results.results.temp_files.deleted}"
+                short: true
+              - title: "Tokens Expired"
+                value: "${steps.aggregate_results.results.tokens.deleted}"
+                short: true
+              - title: "Workflows Archived"
+                value: "${steps.aggregate_results.results.workflows.archived}"
+                short: true
+              - title: "Space Freed"
+                value: "${steps.aggregate_results.total_freed_mb} MB"
+                short: true
+            footer: "DuraDX Scheduler | Retention: ${steps.init_cleanup.retention_days} days"
+    timeout_ms: 5000
+
+  # Step 11: Check for warnings
+  - name: check_warnings
+    type: condition
+    config:
+      condition: "${steps.get_storage_metrics.disk_usage_percent} > 80"
+      then_steps:
+        - name: send_storage_alert
+          type: http
+          config:
+            method: POST
+            url: "${env.SLACK_WEBHOOK_URL}"
+            headers:
+              Content-Type: application/json
+            body:
+              channel: "#ops-alerts"
+              username: "Cleanup Bot"
+              icon_emoji: ":warning:"
+              text: "Storage usage still high after cleanup: ${steps.get_storage_metrics.disk_usage_percent}%"
+          timeout_ms: 5000
+      else_steps:
+        - name: log_storage_ok
+          type: log
+          config:
+            level: info
+            message: "Storage usage healthy: ${steps.get_storage_metrics.disk_usage_percent}%"
+
+  # Step 12: Log completion
+  - name: log_complete
+    type: log
+    config:
+      level: info
+      message: "Cleanup job ${steps.init_cleanup.job_id} completed. Freed ${steps.aggregate_results.total_freed_mb} MB."
+
+  # Step 13: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        job_id: "${steps.init_cleanup.job_id}"
+        dry_run: "${steps.init_cleanup.dry_run}"
+        retention_days: "${steps.init_cleanup.retention_days}"
+        results: "${steps.aggregate_results.results}"
+        total_freed_mb: "${steps.aggregate_results.total_freed_mb}"
+        storage_after:
+          disk_usage_percent: "${steps.get_storage_metrics.disk_usage_percent}"
+          available_gb: "${steps.get_storage_metrics.available_gb}"
+        status: "completed"
+
+output: "${steps.build_response}"

@@ -1,0 +1,350 @@
+# Scheduled Health Check Workflow
+#
+# This workflow performs periodic health checks on all services:
+# - Check API endpoints
+# - Verify database connectivity
+# - Monitor external dependencies
+# - Check certificate expiration
+# - Alert on failures
+#
+# Schedule setup in Rust:
+#   ctx.schedule_workflow("health_check", "*/5 * * * *").await?;  // Every 5 minutes
+#
+# Or run manually:
+#   duradx workflow run --file scheduled-health-check.yaml --input '{"check_type": "full"}'
+
+name: health_check
+description: Periodic health check for all services and dependencies
+max_retries: 2
+
+steps:
+  # Step 1: Initialize health check
+  - name: init_check
+    type: transform
+    config:
+      output:
+        check_id: "HC-${input.timestamp}"
+        check_type: "${input.check_type}"
+        started_at: "${input.timestamp}"
+
+  # Step 2: Log health check start
+  - name: log_start
+    type: log
+    config:
+      level: info
+      message: "Starting health check ${steps.init_check.check_id}, type: ${steps.init_check.check_type}"
+
+  # Step 3: Run all health checks in parallel
+  - name: run_checks
+    type: parallel
+    config:
+      steps:
+        # API Gateway health
+        - name: check_api_gateway
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/health"
+            headers:
+              Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+          timeout_ms: 10000
+
+        # Auth service health
+        - name: check_auth_service
+          type: http
+          config:
+            method: GET
+            url: "https://auth.example.com/health"
+            headers:
+              Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+          timeout_ms: 10000
+
+        # Database health
+        - name: check_database
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/health/database"
+            headers:
+              Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+          timeout_ms: 15000
+
+        # Redis health
+        - name: check_redis
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/health/redis"
+            headers:
+              Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+          timeout_ms: 10000
+
+        # Message queue health
+        - name: check_queue
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/health/queue"
+            headers:
+              Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+          timeout_ms: 10000
+
+        # Storage service health
+        - name: check_storage
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/health/storage"
+            headers:
+              Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+          timeout_ms: 15000
+
+        # External payment provider
+        - name: check_stripe
+          type: http
+          config:
+            method: GET
+            url: "https://api.stripe.com/v1/health"
+            headers:
+              Authorization: "Bearer ${env.STRIPE_SECRET_KEY}"
+          timeout_ms: 10000
+
+        # External email provider
+        - name: check_sendgrid
+          type: http
+          config:
+            method: GET
+            url: "https://api.sendgrid.com/v3/health"
+            headers:
+              Authorization: "Bearer ${env.SENDGRID_API_KEY}"
+          timeout_ms: 10000
+
+  # Step 4: Check SSL certificate expiration
+  - name: check_certificates
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/health/certificates"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+      body:
+        domains:
+          - "api.example.com"
+          - "app.example.com"
+          - "auth.example.com"
+          - "cdn.example.com"
+        warn_days_before_expiry: 30
+    timeout_ms: 30000
+
+  # Step 5: Aggregate health check results
+  - name: aggregate_results
+    type: transform
+    config:
+      output:
+        check_id: "${steps.init_check.check_id}"
+        timestamp: "${steps.init_check.started_at}"
+        services:
+          api_gateway:
+            status: "${steps.run_checks.check_api_gateway.status}"
+            latency_ms: "${steps.run_checks.check_api_gateway.latency_ms}"
+          auth_service:
+            status: "${steps.run_checks.check_auth_service.status}"
+            latency_ms: "${steps.run_checks.check_auth_service.latency_ms}"
+          database:
+            status: "${steps.run_checks.check_database.status}"
+            latency_ms: "${steps.run_checks.check_database.latency_ms}"
+            connections: "${steps.run_checks.check_database.active_connections}"
+          redis:
+            status: "${steps.run_checks.check_redis.status}"
+            latency_ms: "${steps.run_checks.check_redis.latency_ms}"
+            memory_usage: "${steps.run_checks.check_redis.memory_usage_mb}"
+          queue:
+            status: "${steps.run_checks.check_queue.status}"
+            pending_messages: "${steps.run_checks.check_queue.pending_count}"
+          storage:
+            status: "${steps.run_checks.check_storage.status}"
+            available_gb: "${steps.run_checks.check_storage.available_gb}"
+        external:
+          stripe:
+            status: "${steps.run_checks.check_stripe.status}"
+          sendgrid:
+            status: "${steps.run_checks.check_sendgrid.status}"
+        certificates: "${steps.check_certificates.results}"
+
+  # Step 6: Determine overall health status
+  - name: determine_status
+    type: transform
+    config:
+      output:
+        overall_status: "${steps.aggregate_results.services.api_gateway.status == 'healthy' && steps.aggregate_results.services.database.status == 'healthy' ? 'healthy' : 'unhealthy'}"
+        failed_services: []
+        warning_services: []
+
+  # Step 7: Store health check results
+  - name: store_results
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/health/history"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.HEALTH_CHECK_TOKEN}"
+      body:
+        check_id: "${steps.init_check.check_id}"
+        timestamp: "${steps.init_check.started_at}"
+        overall_status: "${steps.determine_status.overall_status}"
+        services: "${steps.aggregate_results.services}"
+        external: "${steps.aggregate_results.external}"
+        certificates: "${steps.aggregate_results.certificates}"
+    timeout_ms: 10000
+
+  # Step 8: Push metrics to monitoring
+  - name: push_metrics
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/metrics/health"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.METRICS_API_KEY}"
+      body:
+        metrics:
+          - name: "health_check_status"
+            value: "${steps.determine_status.overall_status == 'healthy' ? 1 : 0}"
+            tags:
+              check_id: "${steps.init_check.check_id}"
+          - name: "api_gateway_latency_ms"
+            value: "${steps.aggregate_results.services.api_gateway.latency_ms}"
+          - name: "database_latency_ms"
+            value: "${steps.aggregate_results.services.database.latency_ms}"
+          - name: "database_connections"
+            value: "${steps.aggregate_results.services.database.connections}"
+          - name: "redis_memory_mb"
+            value: "${steps.aggregate_results.services.redis.memory_usage}"
+          - name: "queue_pending"
+            value: "${steps.aggregate_results.services.queue.pending_messages}"
+    timeout_ms: 10000
+
+  # Step 9: Check for failures and alert
+  - name: check_failures
+    type: condition
+    config:
+      condition: "${steps.determine_status.overall_status} == unhealthy"
+      then_steps:
+        - name: send_alert
+          type: http
+          config:
+            method: POST
+            url: "${env.SLACK_WEBHOOK_URL}"
+            headers:
+              Content-Type: application/json
+            body:
+              channel: "#alerts"
+              username: "Health Check Bot"
+              icon_emoji: ":rotating_light:"
+              attachments:
+                - color: "danger"
+                  title: "Health Check Failed"
+                  fields:
+                    - title: "Check ID"
+                      value: "${steps.init_check.check_id}"
+                      short: true
+                    - title: "Status"
+                      value: "${steps.determine_status.overall_status}"
+                      short: true
+                    - title: "API Gateway"
+                      value: "${steps.aggregate_results.services.api_gateway.status}"
+                      short: true
+                    - title: "Database"
+                      value: "${steps.aggregate_results.services.database.status}"
+                      short: true
+                    - title: "Redis"
+                      value: "${steps.aggregate_results.services.redis.status}"
+                      short: true
+                    - title: "Queue"
+                      value: "${steps.aggregate_results.services.queue.status}"
+                      short: true
+                  footer: "DuraDX Health Check"
+          timeout_ms: 5000
+
+        - name: page_oncall
+          type: http
+          config:
+            method: POST
+            url: "https://api.pagerduty.com/incidents"
+            headers:
+              Content-Type: application/json
+              Authorization: "Token token=${env.PAGERDUTY_API_KEY}"
+            body:
+              incident:
+                type: "incident"
+                title: "Health Check Failed - ${steps.init_check.check_id}"
+                service:
+                  id: "${env.PAGERDUTY_SERVICE_ID}"
+                  type: "service_reference"
+                urgency: "high"
+                body:
+                  type: "incident_body"
+                  details: "Health check failed. Check ID: ${steps.init_check.check_id}"
+          timeout_ms: 10000
+      else_steps:
+        - name: log_healthy
+          type: log
+          config:
+            level: info
+            message: "All services healthy. Check ID: ${steps.init_check.check_id}"
+
+  # Step 10: Check for certificate warnings
+  - name: check_cert_warnings
+    type: condition
+    config:
+      condition: "${steps.check_certificates.expiring_soon_count} > 0"
+      then_steps:
+        - name: send_cert_warning
+          type: http
+          config:
+            method: POST
+            url: "${env.SLACK_WEBHOOK_URL}"
+            headers:
+              Content-Type: application/json
+            body:
+              channel: "#ops-alerts"
+              username: "Health Check Bot"
+              icon_emoji: ":warning:"
+              text: "SSL Certificate Warning: ${steps.check_certificates.expiring_soon_count} certificate(s) expiring within 30 days"
+              attachments:
+                - color: "warning"
+                  title: "Certificates Expiring Soon"
+                  text: "${steps.check_certificates.expiring_domains}"
+          timeout_ms: 5000
+      else_steps:
+        - name: log_certs_ok
+          type: log
+          config:
+            level: info
+            message: "All SSL certificates valid"
+
+  # Step 11: Log completion
+  - name: log_complete
+    type: log
+    config:
+      level: info
+      message: "Health check ${steps.init_check.check_id} completed. Status: ${steps.determine_status.overall_status}"
+
+  # Step 12: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        check_id: "${steps.init_check.check_id}"
+        overall_status: "${steps.determine_status.overall_status}"
+        services: "${steps.aggregate_results.services}"
+        external: "${steps.aggregate_results.external}"
+        certificates:
+          valid: "${steps.check_certificates.valid_count}"
+          expiring_soon: "${steps.check_certificates.expiring_soon_count}"
+        timestamp: "${steps.init_check.started_at}"
+
+output: "${steps.build_response}"

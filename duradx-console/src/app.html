@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<meta name="description" content="DuraDX Console — Durable Workflows for Rust. Monitor, manage, and debug your durable workflows." />
+		<meta property="og:title" content="DuraDX Console" />
+		<meta property="og:description" content="Durable Workflows for Rust — built by NetADX AI" />
+		<meta property="og:image" content="/logo-full.svg" />
+		<meta property="og:type" content="website" />
+		<script>
+			(function () {
+				try {
+					var s = localStorage.getItem('duradx-console-settings');
+					var theme = s ? JSON.parse(s).theme : null;
+					if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+						document.documentElement.classList.add('dark');
+					}
+				} catch (e) {}
+			})();
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

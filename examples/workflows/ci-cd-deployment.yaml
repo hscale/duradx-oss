@@ -1,0 +1,439 @@
+# CI/CD Deployment Workflow
+#
+# This workflow handles automated deployment pipeline:
+# 1. Validate deployment request
+# 2. Run pre-deployment checks
+# 3. Build and push Docker image
+# 4. Run integration tests
+# 5. Deploy to staging
+# 6. Run smoke tests
+# 7. Deploy to production (with approval gate)
+# 8. Run post-deployment verification
+# 9. Update deployment tracking
+#
+# Usage:
+#   duradx workflow run --file ci-cd-deployment.yaml --input '{"repo": "myorg/myapp", "branch": "main", "commit_sha": "abc123", "environment": "production", "deployer": "john@example.com"}'
+
+name: cicd_deployment
+description: Complete CI/CD deployment pipeline with staging and production
+max_retries: 2
+
+steps:
+  # Step 1: Validate deployment request
+  - name: validate_request
+    type: transform
+    config:
+      output:
+        repo: "${input.repo}"
+        branch: "${input.branch}"
+        commit_sha: "${input.commit_sha}"
+        environment: "${input.environment}"
+        deployer: "${input.deployer}"
+        deployment_id: "${input.repo}-${input.commit_sha}-${input.timestamp}"
+        image_tag: "${input.commit_sha}"
+
+  # Step 2: Create deployment record
+  - name: create_deployment
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/deployments"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DEPLOYMENT_API_KEY}"
+      body:
+        deployment_id: "${steps.validate_request.deployment_id}"
+        repo: "${steps.validate_request.repo}"
+        branch: "${steps.validate_request.branch}"
+        commit_sha: "${steps.validate_request.commit_sha}"
+        environment: "${steps.validate_request.environment}"
+        deployer: "${steps.validate_request.deployer}"
+        status: "started"
+    timeout_ms: 10000
+
+  # Step 3: Log deployment start
+  - name: log_start
+    type: log
+    config:
+      level: info
+      message: "Starting deployment ${steps.validate_request.deployment_id} for ${steps.validate_request.repo}@${steps.validate_request.commit_sha}"
+
+  # Step 4: Notify Slack channel
+  - name: notify_start
+    type: http
+    config:
+      method: POST
+      url: "${env.SLACK_WEBHOOK_URL}"
+      headers:
+        Content-Type: application/json
+      body:
+        channel: "#deployments"
+        text: "Deployment started"
+        attachments:
+          - color: "#439FE0"
+            fields:
+              - title: "Repository"
+                value: "${steps.validate_request.repo}"
+                short: true
+              - title: "Branch"
+                value: "${steps.validate_request.branch}"
+                short: true
+              - title: "Commit"
+                value: "${steps.validate_request.commit_sha}"
+                short: true
+              - title: "Deployer"
+                value: "${steps.validate_request.deployer}"
+                short: true
+    timeout_ms: 5000
+
+  # Step 5: Run pre-deployment checks in parallel
+  - name: pre_deploy_checks
+    type: parallel
+    config:
+      steps:
+        - name: check_branch_protection
+          type: http
+          config:
+            method: GET
+            url: "https://api.github.com/repos/${steps.validate_request.repo}/branches/${steps.validate_request.branch}/protection"
+            headers:
+              Authorization: "Bearer ${env.GITHUB_TOKEN}"
+              Accept: application/vnd.github.v3+json
+          timeout_ms: 10000
+
+        - name: check_ci_status
+          type: http
+          config:
+            method: GET
+            url: "https://api.github.com/repos/${steps.validate_request.repo}/commits/${steps.validate_request.commit_sha}/status"
+            headers:
+              Authorization: "Bearer ${env.GITHUB_TOKEN}"
+              Accept: application/vnd.github.v3+json
+          timeout_ms: 10000
+
+        - name: check_active_deployments
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/deployments/active?repo=${steps.validate_request.repo}"
+            headers:
+              Authorization: "Bearer ${env.DEPLOYMENT_API_KEY}"
+          timeout_ms: 5000
+
+  # Step 6: Verify CI status passed
+  - name: verify_ci_status
+    type: condition
+    config:
+      condition: "${steps.pre_deploy_checks.check_ci_status.state} == success"
+      then_steps:
+        - name: log_ci_passed
+          type: log
+          config:
+            level: info
+            message: "CI checks passed for ${steps.validate_request.commit_sha}"
+      else_steps:
+        - name: log_ci_failed
+          type: log
+          config:
+            level: error
+            message: "CI checks failed: ${steps.pre_deploy_checks.check_ci_status.state}"
+
+  # Step 7: Build Docker image
+  - name: build_image
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/builds"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.BUILD_API_KEY}"
+      body:
+        repo: "${steps.validate_request.repo}"
+        commit_sha: "${steps.validate_request.commit_sha}"
+        dockerfile: "Dockerfile"
+        image_name: "${steps.validate_request.repo}"
+        image_tag: "${steps.validate_request.image_tag}"
+        registry: "${env.DOCKER_REGISTRY}"
+        build_args:
+          VERSION: "${steps.validate_request.commit_sha}"
+          BUILD_DATE: "${input.timestamp}"
+    timeout_ms: 600000
+    retry:
+      max_retries: 2
+      base_interval_ms: 10000
+
+  # Step 8: Push image to registry
+  - name: push_image
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/builds/${steps.build_image.build_id}/push"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.BUILD_API_KEY}"
+      body:
+        registry: "${env.DOCKER_REGISTRY}"
+        tags:
+          - "${steps.validate_request.image_tag}"
+          - "latest"
+    timeout_ms: 300000
+
+  # Step 9: Run integration tests
+  - name: run_integration_tests
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/tests/integration"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.TEST_API_KEY}"
+      body:
+        image: "${env.DOCKER_REGISTRY}/${steps.validate_request.repo}:${steps.validate_request.image_tag}"
+        test_suites:
+          - "api"
+          - "database"
+          - "messaging"
+        timeout_seconds: 600
+    timeout_ms: 900000
+    retry:
+      max_retries: 1
+      base_interval_ms: 5000
+
+  # Step 10: Check integration test results
+  - name: check_integration_tests
+    type: condition
+    config:
+      condition: "${steps.run_integration_tests.passed} == true"
+      then_steps:
+        - name: log_tests_passed
+          type: log
+          config:
+            level: info
+            message: "Integration tests passed: ${steps.run_integration_tests.tests_passed}/${steps.run_integration_tests.tests_total}"
+      else_steps:
+        - name: notify_test_failure
+          type: http
+          config:
+            method: POST
+            url: "${env.SLACK_WEBHOOK_URL}"
+            headers:
+              Content-Type: application/json
+            body:
+              channel: "#deployments"
+              text: "Deployment failed - Integration tests failed"
+              attachments:
+                - color: "danger"
+                  fields:
+                    - title: "Failed Tests"
+                      value: "${steps.run_integration_tests.failed_tests}"
+
+  # Step 11: Deploy to staging
+  - name: deploy_staging
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/kubernetes/deployments"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.K8S_API_KEY}"
+      body:
+        cluster: "staging"
+        namespace: "app"
+        deployment: "${steps.validate_request.repo}"
+        image: "${env.DOCKER_REGISTRY}/${steps.validate_request.repo}:${steps.validate_request.image_tag}"
+        replicas: 2
+        strategy:
+          type: "RollingUpdate"
+          maxSurge: 1
+          maxUnavailable: 0
+        env_vars:
+          ENVIRONMENT: "staging"
+          VERSION: "${steps.validate_request.commit_sha}"
+    timeout_ms: 300000
+
+  # Step 12: Wait for staging deployment to stabilize
+  - name: wait_staging_ready
+    type: sleep
+    config:
+      duration_ms: 30000
+
+  # Step 13: Run smoke tests on staging
+  - name: smoke_tests_staging
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/tests/smoke"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.TEST_API_KEY}"
+      body:
+        environment: "staging"
+        base_url: "https://staging.example.com"
+        tests:
+          - "health_check"
+          - "api_endpoints"
+          - "critical_flows"
+    timeout_ms: 120000
+
+  # Step 14: Update deployment status to staging complete
+  - name: update_staging_status
+    type: http
+    config:
+      method: PATCH
+      url: "https://api.example.com/deployments/${steps.create_deployment.id}"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DEPLOYMENT_API_KEY}"
+      body:
+        status: "staging_complete"
+        staging_deployed_at: "${input.timestamp}"
+    timeout_ms: 5000
+
+  # Step 15: Deploy to production
+  - name: deploy_production
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/kubernetes/deployments"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.K8S_API_KEY}"
+      body:
+        cluster: "production"
+        namespace: "app"
+        deployment: "${steps.validate_request.repo}"
+        image: "${env.DOCKER_REGISTRY}/${steps.validate_request.repo}:${steps.validate_request.image_tag}"
+        replicas: 5
+        strategy:
+          type: "RollingUpdate"
+          maxSurge: 2
+          maxUnavailable: 0
+        env_vars:
+          ENVIRONMENT: "production"
+          VERSION: "${steps.validate_request.commit_sha}"
+    timeout_ms: 600000
+
+  # Step 16: Wait for production deployment to stabilize
+  - name: wait_production_ready
+    type: sleep
+    config:
+      duration_ms: 60000
+
+  # Step 17: Run smoke tests on production
+  - name: smoke_tests_production
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/tests/smoke"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.TEST_API_KEY}"
+      body:
+        environment: "production"
+        base_url: "https://api.example.com"
+        tests:
+          - "health_check"
+          - "api_endpoints"
+          - "critical_flows"
+    timeout_ms: 120000
+
+  # Step 18: Verify production smoke tests
+  - name: verify_production
+    type: condition
+    config:
+      condition: "${steps.smoke_tests_production.passed} == true"
+      then_steps:
+        - name: log_production_success
+          type: log
+          config:
+            level: info
+            message: "Production deployment verified successfully"
+      else_steps:
+        - name: trigger_rollback
+          type: workflow
+          config:
+            workflow_name: "deployment_rollback"
+            input:
+              deployment_id: "${steps.validate_request.deployment_id}"
+              repo: "${steps.validate_request.repo}"
+              cluster: "production"
+              reason: "Smoke tests failed"
+            wait: false
+
+  # Step 19: Create GitHub deployment status
+  - name: create_github_deployment
+    type: http
+    config:
+      method: POST
+      url: "https://api.github.com/repos/${steps.validate_request.repo}/deployments"
+      headers:
+        Authorization: "Bearer ${env.GITHUB_TOKEN}"
+        Accept: application/vnd.github.v3+json
+        Content-Type: application/json
+      body:
+        ref: "${steps.validate_request.commit_sha}"
+        environment: "${steps.validate_request.environment}"
+        description: "Deployed via DuraDX workflow"
+        auto_merge: false
+    timeout_ms: 10000
+
+  # Step 20: Update final deployment status
+  - name: complete_deployment
+    type: http
+    config:
+      method: PATCH
+      url: "https://api.example.com/deployments/${steps.create_deployment.id}"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DEPLOYMENT_API_KEY}"
+      body:
+        status: "completed"
+        production_deployed_at: "${input.timestamp}"
+        github_deployment_id: "${steps.create_github_deployment.id}"
+    timeout_ms: 5000
+
+  # Step 21: Send completion notification
+  - name: notify_complete
+    type: http
+    config:
+      method: POST
+      url: "${env.SLACK_WEBHOOK_URL}"
+      headers:
+        Content-Type: application/json
+      body:
+        channel: "#deployments"
+        text: "Deployment completed successfully"
+        attachments:
+          - color: "good"
+            fields:
+              - title: "Repository"
+                value: "${steps.validate_request.repo}"
+                short: true
+              - title: "Commit"
+                value: "${steps.validate_request.commit_sha}"
+                short: true
+              - title: "Environment"
+                value: "${steps.validate_request.environment}"
+                short: true
+              - title: "Deployer"
+                value: "${steps.validate_request.deployer}"
+                short: true
+    timeout_ms: 5000
+
+  # Step 22: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        deployment_id: "${steps.validate_request.deployment_id}"
+        repo: "${steps.validate_request.repo}"
+        commit_sha: "${steps.validate_request.commit_sha}"
+        environment: "${steps.validate_request.environment}"
+        image: "${env.DOCKER_REGISTRY}/${steps.validate_request.repo}:${steps.validate_request.image_tag}"
+        staging_deployment_id: "${steps.deploy_staging.deployment_id}"
+        production_deployment_id: "${steps.deploy_production.deployment_id}"
+        github_deployment_id: "${steps.create_github_deployment.id}"
+        status: "completed"
+
+output: "${steps.build_response}"

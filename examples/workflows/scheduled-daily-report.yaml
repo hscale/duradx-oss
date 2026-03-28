@@ -1,0 +1,290 @@
+# Scheduled Daily Report Workflow
+#
+# This workflow generates daily reports and sends them to stakeholders.
+# Designed to be triggered by DuraDX scheduler with cron expression.
+#
+# Schedule setup in Rust:
+#   ctx.schedule_workflow("daily_report", "0 8 * * *").await?;  // Every day at 08:00
+#
+# Or run manually:
+#   duradx workflow run --file scheduled-daily-report.yaml --input '{"report_date": "2024-01-15", "report_type": "sales"}'
+
+name: daily_report
+description: Generate and distribute daily reports to stakeholders
+max_retries: 3
+
+steps:
+  # Step 1: Initialize report parameters
+  - name: init_report
+    type: transform
+    config:
+      output:
+        report_id: "RPT-${input.timestamp}"
+        report_date: "${input.report_date}"
+        report_type: "${input.report_type}"
+        generated_at: "${input.timestamp}"
+        status: "generating"
+
+  # Step 2: Log report generation start
+  - name: log_start
+    type: log
+    config:
+      level: info
+      message: "Starting ${steps.init_report.report_type} report generation for ${steps.init_report.report_date}"
+
+  # Step 3: Create report record
+  - name: create_report_record
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/reports"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.REPORTING_API_KEY}"
+      body:
+        report_id: "${steps.init_report.report_id}"
+        report_type: "${steps.init_report.report_type}"
+        report_date: "${steps.init_report.report_date}"
+        status: "generating"
+    timeout_ms: 10000
+
+  # Step 4: Fetch data from multiple sources in parallel
+  - name: fetch_data
+    type: parallel
+    config:
+      steps:
+        - name: fetch_sales_data
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/analytics/sales?date=${steps.init_report.report_date}"
+            headers:
+              Authorization: "Bearer ${env.ANALYTICS_API_KEY}"
+          timeout_ms: 60000
+          retry:
+            max_retries: 3
+            base_interval_ms: 2000
+
+        - name: fetch_revenue_data
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/analytics/revenue?date=${steps.init_report.report_date}"
+            headers:
+              Authorization: "Bearer ${env.ANALYTICS_API_KEY}"
+          timeout_ms: 60000
+          retry:
+            max_retries: 3
+            base_interval_ms: 2000
+
+        - name: fetch_customer_data
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/analytics/customers?date=${steps.init_report.report_date}"
+            headers:
+              Authorization: "Bearer ${env.ANALYTICS_API_KEY}"
+          timeout_ms: 60000
+          retry:
+            max_retries: 3
+            base_interval_ms: 2000
+
+        - name: fetch_inventory_data
+          type: http
+          config:
+            method: GET
+            url: "https://api.example.com/analytics/inventory?date=${steps.init_report.report_date}"
+            headers:
+              Authorization: "Bearer ${env.ANALYTICS_API_KEY}"
+          timeout_ms: 60000
+          retry:
+            max_retries: 3
+            base_interval_ms: 2000
+
+  # Step 5: Aggregate metrics
+  - name: aggregate_metrics
+    type: transform
+    config:
+      output:
+        report_id: "${steps.init_report.report_id}"
+        report_date: "${steps.init_report.report_date}"
+        metrics:
+          total_orders: "${steps.fetch_data.fetch_sales_data.total_orders}"
+          total_revenue: "${steps.fetch_data.fetch_revenue_data.total_revenue}"
+          avg_order_value: "${steps.fetch_data.fetch_revenue_data.avg_order_value}"
+          new_customers: "${steps.fetch_data.fetch_customer_data.new_customers}"
+          returning_customers: "${steps.fetch_data.fetch_customer_data.returning_customers}"
+          inventory_turnover: "${steps.fetch_data.fetch_inventory_data.turnover_rate}"
+          low_stock_items: "${steps.fetch_data.fetch_inventory_data.low_stock_count}"
+        comparisons:
+          revenue_vs_yesterday: "${steps.fetch_data.fetch_revenue_data.day_over_day_change}"
+          revenue_vs_last_week: "${steps.fetch_data.fetch_revenue_data.week_over_week_change}"
+          orders_vs_yesterday: "${steps.fetch_data.fetch_sales_data.day_over_day_change}"
+
+  # Step 6: Generate PDF report
+  - name: generate_pdf
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/reports/generate-pdf"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.REPORTING_API_KEY}"
+      body:
+        report_id: "${steps.init_report.report_id}"
+        template: "daily_summary"
+        data: "${steps.aggregate_metrics}"
+        format: "pdf"
+        options:
+          include_charts: true
+          include_tables: true
+          branding: "company"
+    timeout_ms: 120000
+    retry:
+      max_retries: 2
+      base_interval_ms: 5000
+
+  # Step 7: Upload report to storage
+  - name: upload_report
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/storage/upload"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.STORAGE_API_KEY}"
+      body:
+        file_url: "${steps.generate_pdf.pdf_url}"
+        destination: "reports/${steps.init_report.report_date}/${steps.init_report.report_id}.pdf"
+        content_type: "application/pdf"
+        metadata:
+          report_type: "${steps.init_report.report_type}"
+          report_date: "${steps.init_report.report_date}"
+    timeout_ms: 60000
+
+  # Step 8: Get distribution list
+  - name: get_recipients
+    type: http
+    config:
+      method: GET
+      url: "https://api.example.com/reports/distribution-list?report_type=${steps.init_report.report_type}"
+      headers:
+        Authorization: "Bearer ${env.REPORTING_API_KEY}"
+    timeout_ms: 10000
+
+  # Step 9: Send report via email to all recipients
+  - name: send_emails
+    type: loop
+    config:
+      items: "${steps.get_recipients.recipients}"
+      item_var: "recipient"
+      steps:
+        - name: send_report_email
+          type: http
+          config:
+            method: POST
+            url: "https://api.sendgrid.com/v3/mail/send"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.SENDGRID_API_KEY}"
+            body:
+              personalizations:
+                - to:
+                    - email: "${loop.recipient.email}"
+                      name: "${loop.recipient.name}"
+              from:
+                email: "reports@example.com"
+                name: "Daily Reports"
+              subject: "Daily ${steps.init_report.report_type} Report - ${steps.init_report.report_date}"
+              template_id: "d-daily-report-template"
+              dynamic_template_data:
+                recipient_name: "${loop.recipient.name}"
+                report_date: "${steps.init_report.report_date}"
+                report_type: "${steps.init_report.report_type}"
+                total_revenue: "${steps.aggregate_metrics.metrics.total_revenue}"
+                total_orders: "${steps.aggregate_metrics.metrics.total_orders}"
+                revenue_change: "${steps.aggregate_metrics.comparisons.revenue_vs_yesterday}"
+                report_url: "${steps.upload_report.public_url}"
+              attachments:
+                - content: "${steps.generate_pdf.pdf_base64}"
+                  filename: "daily-report-${steps.init_report.report_date}.pdf"
+                  type: "application/pdf"
+          timeout_ms: 10000
+
+  # Step 10: Post summary to Slack
+  - name: post_slack_summary
+    type: http
+    config:
+      method: POST
+      url: "${env.SLACK_WEBHOOK_URL}"
+      headers:
+        Content-Type: application/json
+      body:
+        channel: "#daily-reports"
+        username: "Report Bot"
+        icon_emoji: ":chart_with_upwards_trend:"
+        attachments:
+          - color: "#36a64f"
+            title: "Daily ${steps.init_report.report_type} Report - ${steps.init_report.report_date}"
+            title_link: "${steps.upload_report.public_url}"
+            fields:
+              - title: "Total Revenue"
+                value: "$${steps.aggregate_metrics.metrics.total_revenue}"
+                short: true
+              - title: "Total Orders"
+                value: "${steps.aggregate_metrics.metrics.total_orders}"
+                short: true
+              - title: "Avg Order Value"
+                value: "$${steps.aggregate_metrics.metrics.avg_order_value}"
+                short: true
+              - title: "New Customers"
+                value: "${steps.aggregate_metrics.metrics.new_customers}"
+                short: true
+              - title: "Revenue vs Yesterday"
+                value: "${steps.aggregate_metrics.comparisons.revenue_vs_yesterday}%"
+                short: true
+              - title: "Low Stock Items"
+                value: "${steps.aggregate_metrics.metrics.low_stock_items}"
+                short: true
+            footer: "Generated by DuraDX Scheduler"
+    timeout_ms: 5000
+
+  # Step 11: Update report status
+  - name: update_report_status
+    type: http
+    config:
+      method: PATCH
+      url: "https://api.example.com/reports/${steps.create_report_record.id}"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.REPORTING_API_KEY}"
+      body:
+        status: "completed"
+        pdf_url: "${steps.upload_report.public_url}"
+        metrics: "${steps.aggregate_metrics.metrics}"
+        recipients_count: "${steps.get_recipients.count}"
+        completed_at: "${input.timestamp}"
+    timeout_ms: 10000
+
+  # Step 12: Log completion
+  - name: log_complete
+    type: log
+    config:
+      level: info
+      message: "Daily report ${steps.init_report.report_id} completed. Sent to ${steps.get_recipients.count} recipients."
+
+  # Step 13: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        report_id: "${steps.init_report.report_id}"
+        report_date: "${steps.init_report.report_date}"
+        report_type: "${steps.init_report.report_type}"
+        pdf_url: "${steps.upload_report.public_url}"
+        recipients_count: "${steps.get_recipients.count}"
+        metrics: "${steps.aggregate_metrics.metrics}"
+        status: "completed"
+
+output: "${steps.build_response}"

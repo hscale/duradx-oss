@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DuraDX Brand Asset - Full Logo with Wordmark (Dark Background)
+  Version: 1.0.0
+  Created: 2026-03-10
+
+  DuraDX full logo featuring icon + wordmark + tagline on dark background.
+  Colors: Primary Violet (#7c3aed) and Cyan (#06b6d4)
+  Usage: Dark mode README, dark docs themes, dark marketing materials, GitHub dark mode
+
+  Built by NetADX AI Technology Company Limited
+  https://netadx.ai
+  Open Source - MIT License
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="100" viewBox="0 0 480 100">
+  <defs>
+    <linearGradient id="darkShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#7c3aed;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#5b21b6;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="darkArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:0.95" />
+      <stop offset="100%" style="stop-color:#e0e7ff;stop-opacity:0.85" />
+    </linearGradient>
+    <linearGradient id="darkWordmarkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#a78bfa;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7c3aed;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="darkBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0f172a;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1e293b;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Dark background -->
+  <rect width="480" height="100" fill="url(#darkBgGrad)" rx="8" />
+
+  <!-- Subtle dark border -->
+  <rect width="480" height="100" fill="none" rx="8" stroke="rgba(124,58,237,0.25)" stroke-width="1" />
+
+  <!-- ==================== ICON (left side) ==================== -->
+
+  <!-- Hexagonal shield -->
+  <polygon
+    points="50,5 88,27 88,73 50,95 12,73 12,27"
+    fill="url(#darkShieldGrad)"
+  />
+
+  <!-- Shield inner highlight ring -->
+  <polygon
+    points="50,10 83,30 83,70 50,90 17,70 17,30"
+    fill="none"
+    stroke="rgba(255,255,255,0.18)"
+    stroke-width="1.5"
+  />
+
+  <!-- Shield subtle inner glow -->
+  <polygon
+    points="50,15 78,33 78,67 50,85 22,67 22,33"
+    fill="rgba(255,255,255,0.05)"
+  />
+
+  <!-- Outer shield glow (dark bg makes this visible) -->
+  <polygon
+    points="50,5 88,27 88,73 50,95 12,73 12,27"
+    fill="none"
+    stroke="rgba(124,58,237,0.5)"
+    stroke-width="2"
+  />
+
+  <!-- Stylized "D" — vertical stroke -->
+  <line
+    x1="34" y1="28"
+    x2="34" y2="72"
+    stroke="url(#darkArcGrad)"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+
+  <!-- Stylized "D" — curved right arc -->
+  <path
+    d="M 34 28 C 34 28 72 29 72 50 C 72 71 34 72 34 72"
+    fill="none"
+    stroke="url(#darkArcGrad)"
+    stroke-width="6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Workflow node — top checkpoint -->
+  <circle cx="34" cy="28" r="7" fill="#06b6d4" />
+  <circle cx="34" cy="28" r="3" fill="#ffffff" />
+
+  <!-- Workflow node — bottom checkpoint -->
+  <circle cx="34" cy="72" r="7" fill="#06b6d4" />
+  <circle cx="34" cy="72" r="3" fill="#ffffff" />
+
+  <!-- Accent dot at D arc midpoint -->
+  <circle cx="72" cy="50" r="3.5" fill="rgba(6,182,212,0.7)" />
+  <circle cx="72" cy="50" r="1.5" fill="#ffffff" />
+
+  <!-- ==================== WORDMARK (right side) ==================== -->
+
+  <!-- Thin separator line between icon and wordmark -->
+  <line
+    x1="98" y1="22"
+    x2="98" y2="78"
+    stroke="rgba(124,58,237,0.4)"
+    stroke-width="1"
+    stroke-linecap="round"
+  />
+
+  <!-- "DuraDX" wordmark -->
+  <text
+    x="106"
+    y="56"
+    font-family="Inter, Arial, sans-serif"
+    font-size="36"
+    font-weight="700"
+    letter-spacing="-0.5"
+    fill="url(#darkWordmarkGrad)"
+  >DuraDX</text>
+
+  <!-- Tagline -->
+  <text
+    x="108"
+    y="76"
+    font-family="Inter, Arial, sans-serif"
+    font-size="13"
+    font-weight="400"
+    letter-spacing="0.3"
+    fill="#22d3ee"
+  >Durable Workflows for Rust</text>
+
+  <!-- "Built by NetADX AI" micro credit (bottom right, very small) -->
+  <text
+    x="476"
+    y="95"
+    font-family="Inter, Arial, sans-serif"
+    font-size="8"
+    font-weight="400"
+    text-anchor="end"
+    fill="#475569"
+  >Built by NetADX AI</text>
+</svg>

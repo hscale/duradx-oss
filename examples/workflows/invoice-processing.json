@@ -1,0 +1,471 @@
+{
+  "name": "invoice_processing",
+  "description": "Automated invoice processing workflow with OCR, validation, approval routing, and payment",
+  "max_retries": 3,
+  "steps": [
+    {
+      "name": "receive_invoice",
+      "type": "transform",
+      "config": {
+        "output": {
+          "invoice_id": "${input.invoice_id}",
+          "vendor_id": "${input.vendor_id}",
+          "file_url": "${input.file_url}",
+          "submitted_by": "${input.submitted_by}",
+          "submitted_at": "${input.timestamp}",
+          "status": "received"
+        }
+      }
+    },
+    {
+      "name": "create_invoice_record",
+      "type": "http",
+      "config": {
+        "method": "POST",
+        "url": "https://api.example.com/invoices",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.INVOICE_API_KEY}"
+        },
+        "body": {
+          "invoice_id": "${steps.receive_invoice.invoice_id}",
+          "vendor_id": "${steps.receive_invoice.vendor_id}",
+          "file_url": "${steps.receive_invoice.file_url}",
+          "submitted_by": "${steps.receive_invoice.submitted_by}",
+          "status": "processing"
+        }
+      },
+      "timeout_ms": 10000
+    },
+    {
+      "name": "log_invoice_received",
+      "type": "log",
+      "config": {
+        "level": "info",
+        "message": "Invoice ${steps.receive_invoice.invoice_id} received from vendor ${steps.receive_invoice.vendor_id}"
+      }
+    },
+    {
+      "name": "extract_data_ocr",
+      "type": "http",
+      "config": {
+        "method": "POST",
+        "url": "https://api.example.com/ocr/extract",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.OCR_API_KEY}"
+        },
+        "body": {
+          "document_url": "${steps.receive_invoice.file_url}",
+          "document_type": "invoice",
+          "extract_fields": [
+            "invoice_number",
+            "invoice_date",
+            "due_date",
+            "vendor_name",
+            "vendor_address",
+            "line_items",
+            "subtotal",
+            "tax",
+            "total_amount",
+            "currency",
+            "payment_terms",
+            "bank_details"
+          ]
+        }
+      },
+      "timeout_ms": 60000,
+      "retry": {
+        "max_retries": 3,
+        "base_interval_ms": 2000,
+        "backoff_factor": 2.0
+      }
+    },
+    {
+      "name": "validate_vendor",
+      "type": "http",
+      "config": {
+        "method": "GET",
+        "url": "https://api.example.com/vendors/${steps.receive_invoice.vendor_id}",
+        "headers": {
+          "Authorization": "Bearer ${env.VENDOR_API_KEY}"
+        }
+      },
+      "timeout_ms": 10000
+    },
+    {
+      "name": "verify_vendor_match",
+      "type": "condition",
+      "config": {
+        "condition": "${steps.validate_vendor.status} == active",
+        "then_steps": [
+          {
+            "name": "log_vendor_valid",
+            "type": "log",
+            "config": {
+              "level": "info",
+              "message": "Vendor ${steps.receive_invoice.vendor_id} validated successfully"
+            }
+          }
+        ],
+        "else_steps": [
+          {
+            "name": "flag_unknown_vendor",
+            "type": "http",
+            "config": {
+              "method": "POST",
+              "url": "https://api.example.com/invoices/${steps.create_invoice_record.id}/flags",
+              "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer ${env.INVOICE_API_KEY}"
+              },
+              "body": {
+                "flag_type": "unknown_vendor",
+                "severity": "high",
+                "message": "Vendor not found or inactive"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "validate_invoice_data",
+      "type": "http",
+      "config": {
+        "method": "POST",
+        "url": "https://api.example.com/invoices/validate",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.INVOICE_API_KEY}"
+        },
+        "body": {
+          "invoice_id": "${steps.receive_invoice.invoice_id}",
+          "extracted_data": "${steps.extract_data_ocr.data}",
+          "vendor_data": "${steps.validate_vendor}",
+          "validation_rules": [
+            {
+              "rule": "amount_threshold",
+              "max_amount": 50000
+            },
+            {
+              "rule": "duplicate_check",
+              "days_lookback": 90
+            },
+            {
+              "rule": "date_validity",
+              "max_age_days": 180
+            },
+            {
+              "rule": "line_item_totals",
+              "tolerance": 0.01
+            }
+          ]
+        }
+      },
+      "timeout_ms": 30000
+    },
+    {
+      "name": "check_validation_result",
+      "type": "condition",
+      "config": {
+        "condition": "${steps.validate_invoice_data.valid} == true",
+        "then_steps": [
+          {
+            "name": "log_validation_passed",
+            "type": "log",
+            "config": {
+              "level": "info",
+              "message": "Invoice ${steps.receive_invoice.invoice_id} passed all validation checks"
+            }
+          }
+        ],
+        "else_steps": [
+          {
+            "name": "send_validation_alert",
+            "type": "http",
+            "config": {
+              "method": "POST",
+              "url": "https://api.example.com/notifications/email",
+              "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer ${env.EMAIL_API_KEY}"
+              },
+              "body": {
+                "to": "${env.AP_TEAM_EMAIL}",
+                "template": "invoice_validation_failed",
+                "data": {
+                  "invoice_id": "${steps.receive_invoice.invoice_id}",
+                  "vendor": "${steps.validate_vendor.name}",
+                  "errors": "${steps.validate_invoice_data.errors}"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "match_purchase_order",
+      "type": "http",
+      "config": {
+        "method": "POST",
+        "url": "https://api.example.com/purchase-orders/match",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.PO_API_KEY}"
+        },
+        "body": {
+          "vendor_id": "${steps.receive_invoice.vendor_id}",
+          "invoice_number": "${steps.extract_data_ocr.data.invoice_number}",
+          "line_items": "${steps.extract_data_ocr.data.line_items}",
+          "total_amount": "${steps.extract_data_ocr.data.total_amount}",
+          "match_tolerance": 0.02
+        }
+      },
+      "timeout_ms": 30000
+    },
+    {
+      "name": "determine_approval_routing",
+      "type": "http",
+      "config": {
+        "method": "POST",
+        "url": "https://api.example.com/approvals/route",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.APPROVAL_API_KEY}"
+        },
+        "body": {
+          "document_type": "invoice",
+          "amount": "${steps.extract_data_ocr.data.total_amount}",
+          "currency": "${steps.extract_data_ocr.data.currency}",
+          "vendor_id": "${steps.receive_invoice.vendor_id}",
+          "department": "${steps.match_purchase_order.department}",
+          "cost_center": "${steps.match_purchase_order.cost_center}",
+          "po_matched": "${steps.match_purchase_order.matched}"
+        }
+      },
+      "timeout_ms": 10000
+    },
+    {
+      "name": "request_approval",
+      "type": "http",
+      "config": {
+        "method": "POST",
+        "url": "https://api.example.com/approvals",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.APPROVAL_API_KEY}"
+        },
+        "body": {
+          "document_type": "invoice",
+          "document_id": "${steps.create_invoice_record.id}",
+          "approvers": "${steps.determine_approval_routing.approvers}",
+          "approval_chain": "${steps.determine_approval_routing.chain}",
+          "amount": "${steps.extract_data_ocr.data.total_amount}",
+          "currency": "${steps.extract_data_ocr.data.currency}",
+          "vendor_name": "${steps.validate_vendor.name}",
+          "due_date": "${steps.extract_data_ocr.data.due_date}",
+          "urgency": "${steps.determine_approval_routing.urgency}"
+        }
+      },
+      "timeout_ms": 10000
+    },
+    {
+      "name": "notify_approvers",
+      "type": "loop",
+      "config": {
+        "items": "${steps.determine_approval_routing.approvers}",
+        "item_var": "approver",
+        "steps": [
+          {
+            "name": "send_approval_request",
+            "type": "http",
+            "config": {
+              "method": "POST",
+              "url": "https://api.example.com/notifications/email",
+              "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer ${env.EMAIL_API_KEY}"
+              },
+              "body": {
+                "to": "${loop.approver.email}",
+                "template": "invoice_approval_request",
+                "data": {
+                  "approver_name": "${loop.approver.name}",
+                  "invoice_id": "${steps.receive_invoice.invoice_id}",
+                  "vendor_name": "${steps.validate_vendor.name}",
+                  "amount": "${steps.extract_data_ocr.data.total_amount}",
+                  "currency": "${steps.extract_data_ocr.data.currency}",
+                  "due_date": "${steps.extract_data_ocr.data.due_date}",
+                  "approval_link": "https://app.example.com/approvals/${steps.request_approval.id}"
+                }
+              }
+            },
+            "timeout_ms": 10000
+          }
+        ]
+      }
+    },
+    {
+      "name": "wait_for_approval",
+      "type": "sleep",
+      "config": {
+        "duration_ms": 3600000
+      }
+    },
+    {
+      "name": "check_approval_status",
+      "type": "http",
+      "config": {
+        "method": "GET",
+        "url": "https://api.example.com/approvals/${steps.request_approval.id}",
+        "headers": {
+          "Authorization": "Bearer ${env.APPROVAL_API_KEY}"
+        }
+      },
+      "timeout_ms": 10000
+    },
+    {
+      "name": "process_approval_decision",
+      "type": "condition",
+      "config": {
+        "condition": "${steps.check_approval_status.status} == approved",
+        "then_steps": [
+          {
+            "name": "log_approved",
+            "type": "log",
+            "config": {
+              "level": "info",
+              "message": "Invoice ${steps.receive_invoice.invoice_id} approved by ${steps.check_approval_status.approved_by}"
+            }
+          },
+          {
+            "name": "schedule_payment",
+            "type": "http",
+            "config": {
+              "method": "POST",
+              "url": "https://api.example.com/payments/schedule",
+              "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer ${env.PAYMENT_API_KEY}"
+              },
+              "body": {
+                "invoice_id": "${steps.create_invoice_record.id}",
+                "vendor_id": "${steps.receive_invoice.vendor_id}",
+                "amount": "${steps.extract_data_ocr.data.total_amount}",
+                "currency": "${steps.extract_data_ocr.data.currency}",
+                "payment_date": "${steps.extract_data_ocr.data.due_date}",
+                "payment_method": "${steps.validate_vendor.preferred_payment_method}",
+                "bank_details": "${steps.extract_data_ocr.data.bank_details}",
+                "gl_account": "${steps.match_purchase_order.gl_account}",
+                "cost_center": "${steps.match_purchase_order.cost_center}"
+              }
+            },
+            "timeout_ms": 30000
+          }
+        ],
+        "else_steps": [
+          {
+            "name": "log_rejected",
+            "type": "log",
+            "config": {
+              "level": "warn",
+              "message": "Invoice ${steps.receive_invoice.invoice_id} rejected: ${steps.check_approval_status.rejection_reason}"
+            }
+          },
+          {
+            "name": "notify_rejection",
+            "type": "http",
+            "config": {
+              "method": "POST",
+              "url": "https://api.example.com/notifications/email",
+              "headers": {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer ${env.EMAIL_API_KEY}"
+              },
+              "body": {
+                "to": "${steps.receive_invoice.submitted_by}",
+                "template": "invoice_rejected",
+                "data": {
+                  "invoice_id": "${steps.receive_invoice.invoice_id}",
+                  "vendor_name": "${steps.validate_vendor.name}",
+                  "reason": "${steps.check_approval_status.rejection_reason}"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "update_invoice_status",
+      "type": "http",
+      "config": {
+        "method": "PATCH",
+        "url": "https://api.example.com/invoices/${steps.create_invoice_record.id}",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.INVOICE_API_KEY}"
+        },
+        "body": {
+          "status": "${steps.check_approval_status.status}",
+          "approval_id": "${steps.request_approval.id}",
+          "approved_by": "${steps.check_approval_status.approved_by}",
+          "approved_at": "${steps.check_approval_status.decided_at}",
+          "extracted_data": "${steps.extract_data_ocr.data}",
+          "po_number": "${steps.match_purchase_order.po_number}"
+        }
+      },
+      "timeout_ms": 10000
+    },
+    {
+      "name": "sync_to_erp",
+      "type": "http",
+      "config": {
+        "method": "POST",
+        "url": "https://api.example.com/erp/sync",
+        "headers": {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer ${env.ERP_API_KEY}"
+        },
+        "body": {
+          "document_type": "AP_INVOICE",
+          "invoice_id": "${steps.create_invoice_record.id}",
+          "vendor_id": "${steps.receive_invoice.vendor_id}",
+          "invoice_data": "${steps.extract_data_ocr.data}",
+          "po_number": "${steps.match_purchase_order.po_number}",
+          "gl_entries": "${steps.match_purchase_order.gl_entries}",
+          "approval_status": "${steps.check_approval_status.status}"
+        }
+      },
+      "timeout_ms": 60000,
+      "retry": {
+        "max_retries": 3,
+        "base_interval_ms": 5000,
+        "backoff_factor": 2.0
+      }
+    },
+    {
+      "name": "build_response",
+      "type": "transform",
+      "config": {
+        "output": {
+          "success": true,
+          "invoice_id": "${steps.receive_invoice.invoice_id}",
+          "internal_id": "${steps.create_invoice_record.id}",
+          "vendor_id": "${steps.receive_invoice.vendor_id}",
+          "vendor_name": "${steps.validate_vendor.name}",
+          "amount": "${steps.extract_data_ocr.data.total_amount}",
+          "currency": "${steps.extract_data_ocr.data.currency}",
+          "po_number": "${steps.match_purchase_order.po_number}",
+          "approval_status": "${steps.check_approval_status.status}",
+          "approved_by": "${steps.check_approval_status.approved_by}",
+          "erp_document_id": "${steps.sync_to_erp.document_id}",
+          "status": "processed"
+        }
+      }
+    }
+  ],
+  "output": "${steps.build_response}"
+}

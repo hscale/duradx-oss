@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# Rust
+/target
+
+# Node
+node_modules/
+
+# SvelteKit
+duradx-console/.svelte-kit/
+duradx-console/build/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.claude/
+.kiro/
+.zed/
+.vscode/
+.idea/
+
+# Tasks (local dev notes)
+tasks/

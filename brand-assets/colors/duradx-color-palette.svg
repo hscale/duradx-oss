@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DuraDX Brand Asset - Color Palette
+  Version: 1.0.0
+  Created: 2026-03-10
+
+  Official DuraDX color palette visual reference.
+  Colors: Primary Violet (#7c3aed) and Cyan (#06b6d4)
+  Usage: Design reference, brand guidelines, contributor documentation
+
+  Built by NetADX AI Technology Company Limited
+  https://netadx.ai
+  Open Source - MIT License
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="640" viewBox="0 0 800 640">
+  <defs>
+    <linearGradient id="brandGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#7c3aed;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="darkSurfaceGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0f172a;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1e293b;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="rustGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#e85d04;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f59e0b;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="successGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#06b6d4;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="headerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#0f172a;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1e293b;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="800" height="640" fill="#f8fafc" />
+
+  <!-- Header bar -->
+  <rect width="800" height="80" fill="url(#headerGrad)" />
+
+  <!-- Header accent line -->
+  <rect width="800" height="3" y="80" fill="url(#brandGradient)" />
+
+  <!-- Title -->
+  <text x="400" y="38" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700"
+    text-anchor="middle" fill="#ffffff">
+    DuraDX Official Color Palette
+  </text>
+
+  <!-- Subtitle -->
+  <text x="400" y="62" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400"
+    text-anchor="middle" fill="#94a3b8">
+    Primary Violet #7c3aed · Cyan #06b6d4 · Rust #e85d04 · Built by NetADX AI
+  </text>
+
+
+  <!-- ============================================================ -->
+  <!-- Section: Primary Brand Colors -->
+  <!-- ============================================================ -->
+
+  <text x="40" y="118" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700"
+    text-anchor="start" fill="#5b21b6" letter-spacing="1">
+    PRIMARY BRAND COLORS
+  </text>
+
+  <!-- Primary Violet -->
+  <g transform="translate(40, 128)">
+    <rect width="170" height="110" rx="10" fill="#7c3aed" />
+    <text x="85" y="138" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700"
+      text-anchor="middle" fill="#f1f5f9">Primary Violet</text>
+    <text x="85" y="158" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400"
+      text-anchor="middle" fill="#e0e7ff">#7c3aed</text>
+    <text x="85" y="175" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400"
+      text-anchor="middle" fill="#c4b5fd">RGB(124, 58, 237)</text>
+    <text x="85" y="190" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400"
+      text-anchor="middle" fill="#a78bfa">Stability · Enterprise · Durability</text>
+  </g>
+
+  <!-- Cyan Secondary -->
+  <g transform="translate(230, 128)">
+    <rect width="170" height="110" rx="10" fill="#06b6d4" />
+    <text x="85" y="138" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700"
+      text-anchor="middle" fill="#f1f5f9">Cyan Secondary</text>
+    <text x="85" y="158" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400"
+      text-anchor="middle" fill="#e0f2fe">#06b6d4</text>
+    <text x="85" y="175" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400"
+      text-anchor="middle" fill="#bae6fd">RGB(6, 182, 212)</text>
+    <text x="85" y="190" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400"
+      text-anchor="middle" fill="#7dd3fc">Speed · Modern DX · Rust Ecosystem</text>
+  </g>
+
+  <!-- Rust Accent -->
+  <g transform="translate(420, 128)">
+    <rect width="170" height="110" rx="10" fill="#e85d04" />
+    <text x="85" y="138" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700"
+      text-anchor="middle" fill="#f1f5f9">Rust Accent</text>
+    <text x="85" y="158" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400"
+      text-anchor="middle" fill="#fff7ed">#e85d04</text>
+    <text x="85" y="175" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400"
+      text-anchor="middle" fill="#fed7aa">RGB(232, 93, 4)</text>
+    <text x="85" y="190" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400"
+      text-anchor="middle" fill="#fdba74">Rust Language · Performance</text>
+  </g>
+
+  <!-- Dark Background -->
+  <g transform="translate(610, 128)">
+    <rect width="150" height="110" rx="10" fill="#0f172a" />
+    <rect width="150" height="110" rx="10" fill="none" stroke="#334155" stroke-width="1" />
+    <text x="75" y="138" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700"
+      text-anchor="middle" fill="#f1f5f9">Dark BG</text>
+    <text x="75" y="158" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400"
+      text-anchor="middle" fill="#94a3b8">#0f172a</text>
+    <text x="75" y="175" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400"
+      text-anchor="middle" fill="#64748b">RGB(15, 23, 42)</text>
+    <text x="75" y="190" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="400"
+      text-anchor="middle" fill="#475569">Code-first Dark Theme</text>
+  </g>
+
+
+  <!-- ============================================================ -->
+  <!-- Section: Violet Scale -->
+  <!-- ============================================================ -->
+
+  <text x="40" y="282" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700"
+    text-anchor="start" fill="#5b21b6" letter-spacing="1">
+    VIOLET SCALE
+  </text>
+
+  <!-- Violet Light #8b5cf6 -->
+  <g transform="translate(40, 292)">
+    <rect width="106" height="64" rx="8" fill="#8b5cf6" />
+    <text x="53" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#5b21b6">Violet Light</text>
+    <text x="53" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#8b5cf6</text>
+  </g>
+
+  <!-- Violet Primary #7c3aed -->
+  <g transform="translate(156, 292)">
+    <rect width="106" height="64" rx="8" fill="#7c3aed" />
+    <text x="53" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#5b21b6">Violet Primary</text>
+    <text x="53" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#7c3aed</text>
+  </g>
+
+  <!-- Violet Dark #5b21b6 -->
+  <g transform="translate(272, 292)">
+    <rect width="106" height="64" rx="8" fill="#5b21b6" />
+    <text x="53" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#5b21b6">Violet Dark</text>
+    <text x="53" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#5b21b6</text>
+  </g>
+
+
+  <!-- ============================================================ -->
+  <!-- Section: Cyan Scale -->
+  <!-- ============================================================ -->
+
+  <text x="420" y="282" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700"
+    text-anchor="start" fill="#0891b2" letter-spacing="1">
+    CYAN SCALE
+  </text>
+
+  <!-- Cyan Light #22d3ee -->
+  <g transform="translate(420, 292)">
+    <rect width="106" height="64" rx="8" fill="#22d3ee" />
+    <text x="53" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#0891b2">Cyan Light</text>
+    <text x="53" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#22d3ee</text>
+  </g>
+
+  <!-- Cyan Primary #06b6d4 -->
+  <g transform="translate(536, 292)">
+    <rect width="106" height="64" rx="8" fill="#06b6d4" />
+    <text x="53" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#0891b2">Cyan Primary</text>
+    <text x="53" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#06b6d4</text>
+  </g>
+
+  <!-- Cyan Dark #0891b2 -->
+  <g transform="translate(652, 292)">
+    <rect width="108" height="64" rx="8" fill="#0891b2" />
+    <text x="54" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#0891b2">Cyan Dark</text>
+    <text x="54" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#0891b2</text>
+  </g>
+
+
+  <!-- ============================================================ -->
+  <!-- Section: Semantic Colors -->
+  <!-- ============================================================ -->
+
+  <text x="40" y="418" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700"
+    text-anchor="start" fill="#5b21b6" letter-spacing="1">
+    SEMANTIC COLORS
+  </text>
+
+  <!-- Success #10b981 -->
+  <g transform="translate(40, 428)">
+    <rect width="110" height="64" rx="8" fill="#10b981" />
+    <text x="55" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#065f46">Success</text>
+    <text x="55" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#10b981</text>
+  </g>
+
+  <!-- Warning #f59e0b -->
+  <g transform="translate(162, 428)">
+    <rect width="110" height="64" rx="8" fill="#f59e0b" />
+    <text x="55" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#78350f">Warning</text>
+    <text x="55" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#f59e0b</text>
+  </g>
+
+  <!-- Danger #ef4444 -->
+  <g transform="translate(284, 428)">
+    <rect width="110" height="64" rx="8" fill="#ef4444" />
+    <text x="55" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#7f1d1d">Danger</text>
+    <text x="55" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#ef4444</text>
+  </g>
+
+  <!-- Info #3b82f6 -->
+  <g transform="translate(406, 428)">
+    <rect width="110" height="64" rx="8" fill="#3b82f6" />
+    <text x="55" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#1e3a8a">Info</text>
+    <text x="55" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#3b82f6</text>
+  </g>
+
+  <!-- Surface #1e293b -->
+  <g transform="translate(528, 428)">
+    <rect width="110" height="64" rx="8" fill="#1e293b" />
+    <rect width="110" height="64" rx="8" fill="none" stroke="#334155" stroke-width="1" />
+    <text x="55" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#334155">Surface</text>
+    <text x="55" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#1e293b</text>
+  </g>
+
+  <!-- Light BG #f8fafc -->
+  <g transform="translate(650, 428)">
+    <rect width="110" height="64" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+    <text x="55" y="80" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600"
+      text-anchor="middle" fill="#475569">Light BG</text>
+    <text x="55" y="95" font-family="Inter, Arial, sans-serif" font-size="11"
+      text-anchor="middle" fill="#64748b">#f8fafc</text>
+  </g>
+
+
+  <!-- ============================================================ -->
+  <!-- Section: Gradients -->
+  <!-- ============================================================ -->
+
+  <text x="40" y="552" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700"
+    text-anchor="start" fill="#5b21b6" letter-spacing="1">
+    BRAND GRADIENTS
+  </text>
+
+  <!-- Brand Primary Gradient -->
+  <g transform="translate(40, 562)">
+    <rect width="178" height="36" rx="6" fill="url(#brandGradient)" />
+    <text x="89" y="52" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600"
+      text-anchor="middle" fill="#5b21b6">Brand Primary</text>
+    <text x="89" y="65" font-family="Inter, Arial, sans-serif" font-size="10"
+      text-anchor="middle" fill="#64748b">#7c3aed to #06b6d4</text>
+  </g>
+
+  <!-- Dark Surface Gradient -->
+  <g transform="translate(234, 562)">
+    <rect width="178" height="36" rx="6" fill="url(#darkSurfaceGradient)" />
+    <rect width="178" height="36" rx="6" fill="none" stroke="#334155" stroke-width="1" />
+    <text x="89" y="52" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600"
+      text-anchor="middle" fill="#475569">Dark Surface</text>
+    <text x="89" y="65" font-family="Inter, Arial, sans-serif" font-size="10"
+      text-anchor="middle" fill="#64748b">#0f172a to #1e293b</text>
+  </g>
+
+  <!-- Rust Accent Gradient -->
+  <g transform="translate(428, 562)">
+    <rect width="178" height="36" rx="6" fill="url(#rustGradient)" />
+    <text x="89" y="52" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600"
+      text-anchor="middle" fill="#7c2d12">Rust Accent</text>
+    <text x="89" y="65" font-family="Inter, Arial, sans-serif" font-size="10"
+      text-anchor="middle" fill="#64748b">#e85d04 to #f59e0b</text>
+  </g>
+
+  <!-- Success Flow Gradient -->
+  <g transform="translate(622, 562)">
+    <rect width="138" height="36" rx="6" fill="url(#successGradient)" />
+    <text x="69" y="52" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600"
+      text-anchor="middle" fill="#065f46">Success Flow</text>
+    <text x="69" y="65" font-family="Inter, Arial, sans-serif" font-size="10"
+      text-anchor="middle" fill="#64748b">#10b981 to #06b6d4</text>
+  </g>
+
+
+  <!-- ============================================================ -->
+  <!-- Footer -->
+  <!-- ============================================================ -->
+
+  <rect y="632" width="800" height="8" fill="url(#brandGradient)" />
+  <text x="400" y="625" font-family="Inter, Arial, sans-serif" font-size="9" font-weight="400"
+    text-anchor="middle" fill="#94a3b8">
+    DuraDX Open Source · Built by NetADX AI Technology Company Limited · https://netadx.ai · MIT License
+  </text>
+</svg>

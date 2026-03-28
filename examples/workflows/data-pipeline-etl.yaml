@@ -1,0 +1,345 @@
+# Data Pipeline ETL Workflow
+#
+# This workflow handles Extract-Transform-Load operations:
+# 1. Fetch data from multiple sources (parallel)
+# 2. Validate and clean data
+# 3. Transform data according to business rules
+# 4. Load data to data warehouse
+# 5. Update metadata catalog
+# 6. Send completion notification
+#
+# Usage:
+#   duradx workflow run --file data-pipeline-etl.yaml --input '{"pipeline_id": "daily-sales", "date": "2024-01-15", "sources": ["salesforce", "stripe", "shopify"]}'
+
+name: data_pipeline_etl
+description: Extract-Transform-Load data pipeline with parallel extraction
+max_retries: 3
+
+steps:
+  # Step 1: Initialize pipeline run
+  - name: init_pipeline
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/pipelines/runs"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+      body:
+        pipeline_id: "${input.pipeline_id}"
+        date: "${input.date}"
+        sources: "${input.sources}"
+        status: "running"
+    timeout_ms: 10000
+
+  # Step 2: Log pipeline start
+  - name: log_start
+    type: log
+    config:
+      level: info
+      message: "Starting ETL pipeline ${input.pipeline_id} for date ${input.date}, run_id: ${steps.init_pipeline.run_id}"
+
+  # Step 3: Extract data from multiple sources in parallel
+  - name: extract_data
+    type: parallel
+    config:
+      steps:
+        - name: extract_salesforce
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/extract/salesforce"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+            body:
+              run_id: "${steps.init_pipeline.run_id}"
+              date: "${input.date}"
+              objects:
+                - "Opportunity"
+                - "Account"
+                - "Contact"
+              batch_size: 10000
+          timeout_ms: 300000
+          retry:
+            max_retries: 3
+            base_interval_ms: 5000
+
+        - name: extract_stripe
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/extract/stripe"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+            body:
+              run_id: "${steps.init_pipeline.run_id}"
+              date: "${input.date}"
+              resources:
+                - "charges"
+                - "subscriptions"
+                - "invoices"
+          timeout_ms: 300000
+          retry:
+            max_retries: 3
+            base_interval_ms: 5000
+
+        - name: extract_shopify
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/extract/shopify"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+            body:
+              run_id: "${steps.init_pipeline.run_id}"
+              date: "${input.date}"
+              resources:
+                - "orders"
+                - "products"
+                - "customers"
+          timeout_ms: 300000
+          retry:
+            max_retries: 3
+            base_interval_ms: 5000
+
+  # Step 4: Aggregate extraction results
+  - name: aggregate_extraction
+    type: transform
+    config:
+      output:
+        run_id: "${steps.init_pipeline.run_id}"
+        extractions:
+          salesforce:
+            records: "${steps.extract_data.extract_salesforce.records_extracted}"
+            file_path: "${steps.extract_data.extract_salesforce.output_path}"
+          stripe:
+            records: "${steps.extract_data.extract_stripe.records_extracted}"
+            file_path: "${steps.extract_data.extract_stripe.output_path}"
+          shopify:
+            records: "${steps.extract_data.extract_shopify.records_extracted}"
+            file_path: "${steps.extract_data.extract_shopify.output_path}"
+        total_records_extracted: "${steps.extract_data.extract_salesforce.records_extracted + steps.extract_data.extract_stripe.records_extracted + steps.extract_data.extract_shopify.records_extracted}"
+
+  # Step 5: Validate extracted data
+  - name: validate_data
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/pipelines/validate"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+      body:
+        run_id: "${steps.init_pipeline.run_id}"
+        extractions: "${steps.aggregate_extraction.extractions}"
+        validation_rules:
+          - type: "not_null"
+            fields: ["id", "created_at"]
+          - type: "date_format"
+            fields: ["created_at", "updated_at"]
+            format: "ISO8601"
+          - type: "numeric_range"
+            fields: ["amount", "quantity"]
+            min: 0
+    timeout_ms: 120000
+
+  # Step 6: Check validation results
+  - name: validation_check
+    type: condition
+    config:
+      condition: "${steps.validate_data.valid} == true"
+      then_steps:
+        - name: log_validation_pass
+          type: log
+          config:
+            level: info
+            message: "Data validation passed for run ${steps.init_pipeline.run_id}"
+      else_steps:
+        - name: log_validation_fail
+          type: log
+          config:
+            level: error
+            message: "Data validation failed: ${steps.validate_data.errors}"
+        
+        - name: notify_validation_failure
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/notifications/slack"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.SLACK_WEBHOOK_TOKEN}"
+            body:
+              channel: "#data-alerts"
+              text: "ETL Pipeline ${input.pipeline_id} validation failed"
+              attachments:
+                - color: "danger"
+                  fields:
+                    - title: "Run ID"
+                      value: "${steps.init_pipeline.run_id}"
+                    - title: "Errors"
+                      value: "${steps.validate_data.errors}"
+
+  # Step 7: Transform data using dbt
+  - name: transform_data
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/dbt/run"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+      body:
+        run_id: "${steps.init_pipeline.run_id}"
+        models:
+          - "staging.stg_salesforce_opportunities"
+          - "staging.stg_stripe_charges"
+          - "staging.stg_shopify_orders"
+          - "marts.fct_sales"
+          - "marts.dim_customers"
+          - "marts.dim_products"
+        vars:
+          date: "${input.date}"
+        full_refresh: false
+    timeout_ms: 600000
+    retry:
+      max_retries: 2
+      base_interval_ms: 10000
+
+  # Step 8: Run data quality tests
+  - name: run_dq_tests
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/dbt/test"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+      body:
+        run_id: "${steps.init_pipeline.run_id}"
+        select:
+          - "tag:critical"
+    timeout_ms: 300000
+
+  # Step 9: Load aggregated data to data warehouse
+  - name: load_to_warehouse
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/warehouse/load"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+      body:
+        run_id: "${steps.init_pipeline.run_id}"
+        target_schema: "analytics"
+        tables:
+          - source: "marts.fct_sales"
+            target: "fct_sales"
+            mode: "merge"
+            merge_keys: ["sale_id"]
+          - source: "marts.dim_customers"
+            target: "dim_customers"
+            mode: "merge"
+            merge_keys: ["customer_id"]
+          - source: "marts.dim_products"
+            target: "dim_products"
+            mode: "merge"
+            merge_keys: ["product_id"]
+    timeout_ms: 300000
+    retry:
+      max_retries: 2
+      base_interval_ms: 5000
+
+  # Step 10: Update data catalog metadata
+  - name: update_catalog
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/catalog/update"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+      body:
+        run_id: "${steps.init_pipeline.run_id}"
+        assets:
+          - name: "analytics.fct_sales"
+            last_updated: "${input.date}"
+            row_count: "${steps.load_to_warehouse.fct_sales_rows}"
+          - name: "analytics.dim_customers"
+            last_updated: "${input.date}"
+            row_count: "${steps.load_to_warehouse.dim_customers_rows}"
+          - name: "analytics.dim_products"
+            last_updated: "${input.date}"
+            row_count: "${steps.load_to_warehouse.dim_products_rows}"
+    timeout_ms: 30000
+
+  # Step 11: Mark pipeline run as complete
+  - name: complete_pipeline
+    type: http
+    config:
+      method: PATCH
+      url: "https://api.example.com/pipelines/runs/${steps.init_pipeline.run_id}"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.DATA_PLATFORM_API_KEY}"
+      body:
+        status: "completed"
+        metrics:
+          records_extracted: "${steps.aggregate_extraction.total_records_extracted}"
+          records_transformed: "${steps.transform_data.rows_processed}"
+          records_loaded: "${steps.load_to_warehouse.total_rows}"
+          dq_tests_passed: "${steps.run_dq_tests.tests_passed}"
+          dq_tests_failed: "${steps.run_dq_tests.tests_failed}"
+    timeout_ms: 10000
+
+  # Step 12: Send completion notification
+  - name: send_notification
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/notifications/slack"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.SLACK_WEBHOOK_TOKEN}"
+      body:
+        channel: "#data-pipelines"
+        text: "ETL Pipeline ${input.pipeline_id} completed successfully"
+        attachments:
+          - color: "good"
+            fields:
+              - title: "Run ID"
+                value: "${steps.init_pipeline.run_id}"
+                short: true
+              - title: "Date"
+                value: "${input.date}"
+                short: true
+              - title: "Records Extracted"
+                value: "${steps.aggregate_extraction.total_records_extracted}"
+                short: true
+              - title: "Records Loaded"
+                value: "${steps.load_to_warehouse.total_rows}"
+                short: true
+    timeout_ms: 10000
+
+  # Step 13: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        pipeline_id: "${input.pipeline_id}"
+        run_id: "${steps.init_pipeline.run_id}"
+        date: "${input.date}"
+        metrics:
+          records_extracted: "${steps.aggregate_extraction.total_records_extracted}"
+          records_transformed: "${steps.transform_data.rows_processed}"
+          records_loaded: "${steps.load_to_warehouse.total_rows}"
+          dq_tests_passed: "${steps.run_dq_tests.tests_passed}"
+          dq_tests_failed: "${steps.run_dq_tests.tests_failed}"
+        status: "completed"
+
+output: "${steps.build_response}"

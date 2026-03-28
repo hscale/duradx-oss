@@ -1,0 +1,266 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import 'tailwindcss';
+
+/* Tailwind v4: use .dark class for dark mode instead of prefers-color-scheme */
+@variant dark (&:where(.dark, .dark *));
+
+/* ============================================================
+   DuraDX Brand Tokens — mirrors brand-assets/duradx-brand.css
+   ============================================================ */
+:root {
+  /* Primary Brand */
+  --duradx-primary:           #7c3aed;
+  --duradx-primary-light:     #8b5cf6;
+  --duradx-primary-dark:      #5b21b6;
+
+  /* Secondary / Cyan */
+  --duradx-secondary:         #06b6d4;
+  --duradx-secondary-light:   #22d3ee;
+  --duradx-secondary-dark:    #0891b2;
+
+  /* Rust accent */
+  --duradx-rust:              #e85d04;
+  --duradx-rust-light:        #f97316;
+
+  /* Dark surface palette */
+  --duradx-dark:              #0f172a;
+  --duradx-surface:           #1e293b;
+  --duradx-surface-light:     #334155;
+  --duradx-light:             #f8fafc;
+
+  /* Borders */
+  --duradx-border:            #334155;
+  --duradx-border-light:      #e2e8f0;
+
+  /* Text */
+  --duradx-text-primary:      #f1f5f9;
+  --duradx-text-secondary:    #94a3b8;
+  --duradx-text-dark:         #1e293b;
+  --duradx-text-muted:        #64748b;
+
+  /* Semantic */
+  --duradx-success:           #10b981;
+  --duradx-warning:           #f59e0b;
+  --duradx-danger:            #ef4444;
+  --duradx-info:              #3b82f6;
+
+  /* Neutral scale */
+  --duradx-white:             #ffffff;
+  --duradx-black:             #000000;
+  --duradx-gray-100:          #f8fafc;
+  --duradx-gray-200:          #e2e8f0;
+  --duradx-gray-300:          #cbd5e1;
+  --duradx-gray-400:          #94a3b8;
+  --duradx-gray-500:          #64748b;
+  --duradx-gray-600:          #475569;
+  --duradx-gray-700:          #334155;
+  --duradx-gray-800:          #1e293b;
+  --duradx-gray-900:          #0f172a;
+
+  /* Gradients */
+  --duradx-gradient-brand:    linear-gradient(135deg, #7c3aed, #06b6d4);
+  --duradx-gradient-dark:     linear-gradient(135deg, #0f172a, #1e293b);
+  --duradx-gradient-rust:     linear-gradient(90deg,  #e85d04, #f59e0b);
+  --duradx-gradient-success:  linear-gradient(90deg,  #10b981, #06b6d4);
+
+  /* Shadows */
+  --duradx-shadow-sm:         0 1px 2px rgba(0, 0, 0, 0.3);
+  --duradx-shadow-md:         0 4px 6px rgba(0, 0, 0, 0.3);
+  --duradx-shadow-lg:         0 10px 15px rgba(0, 0, 0, 0.3);
+  --duradx-shadow-xl:         0 20px 25px rgba(0, 0, 0, 0.3);
+  --duradx-shadow-glow:       0 0 20px rgba(124, 58, 237, 0.4);
+  --duradx-shadow-glow-cyan:  0 0 20px rgba(6, 182, 212, 0.4);
+
+  /* Typography */
+  --duradx-font-headings:     Inter, Arial, sans-serif;
+  --duradx-font-body:         Inter, Arial, sans-serif;
+  --duradx-font-code:         'JetBrains Mono', 'Courier New', monospace;
+
+  /* Font sizes */
+  --duradx-text-xs:           12px;
+  --duradx-text-sm:           14px;
+  --duradx-text-base:         16px;
+  --duradx-text-lg:           18px;
+  --duradx-text-xl:           20px;
+  --duradx-text-2xl:          24px;
+  --duradx-text-3xl:          30px;
+  --duradx-text-4xl:          36px;
+  --duradx-text-5xl:          48px;
+
+  /* Spacing */
+  --duradx-space-xs:          4px;
+  --duradx-space-sm:          8px;
+  --duradx-space-md:          16px;
+  --duradx-space-lg:          24px;
+  --duradx-space-xl:          32px;
+  --duradx-space-2xl:         48px;
+  --duradx-space-3xl:         64px;
+  --duradx-space-4xl:         96px;
+
+  /* Border radius */
+  --duradx-radius-sm:         4px;
+  --duradx-radius-md:         8px;
+  --duradx-radius-lg:         12px;
+  --duradx-radius-xl:         16px;
+  --duradx-radius-2xl:        24px;
+  --duradx-radius-full:       9999px;
+
+  /* Transitions */
+  --duradx-transition-fast:   150ms ease;
+  --duradx-transition-base:   250ms ease;
+  --duradx-transition-slow:   400ms ease;
+
+  /* --------------------------------------------------------
+     Console theme aliases — mapped to brand tokens
+     -------------------------------------------------------- */
+  --color-primary:        var(--duradx-primary);
+  --color-primary-hover:  var(--duradx-primary-dark);
+  --color-primary-light:  #ede9fe;
+  --color-secondary:      var(--duradx-secondary);
+  --color-secondary-hover: var(--duradx-secondary-dark);
+  --color-secondary-light: #cffafe;
+  --color-rust:           var(--duradx-rust);
+  --color-rust-hover:     #c2410c;
+
+  /* Status colors (light mode) */
+  --color-pending:   #6b7280;
+  --color-enqueued:  var(--duradx-secondary);
+  --color-running:   var(--duradx-secondary);
+  --color-success:   #22c55e;
+  --color-error:     var(--duradx-danger);
+  --color-cancelled: #f97316;
+  --color-retrying:  var(--duradx-warning);
+
+  /* Surface (light mode) */
+  --color-bg-primary:   #ffffff;
+  --color-bg-secondary: #f9fafb;
+  --color-bg-tertiary:  #f3f4f6;
+
+  /* Text (light mode) */
+  --color-text-primary:   #111827;
+  --color-text-secondary: #6b7280;
+  --color-text-muted:     #9ca3af;
+
+  /* Borders (light mode) */
+  --color-border:       #e5e7eb;
+  --color-border-hover: #d1d5db;
+
+  /* Shadows */
+  --shadow-sm: var(--duradx-shadow-sm);
+  --shadow-md: var(--duradx-shadow-md);
+}
+
+/* ============================================================
+   Dark Mode — override console aliases to dark-surface palette
+   ============================================================ */
+.dark {
+  --color-primary:        #a78bfa;
+  --color-primary-hover:  #8b5cf6;
+  --color-primary-light:  #2e1065;
+  --color-secondary:      var(--duradx-secondary-light);
+  --color-secondary-hover: var(--duradx-secondary);
+  --color-secondary-light: #083344;
+  --color-rust:           #fb923c;
+  --color-rust-hover:     var(--duradx-rust-light);
+
+  --color-pending:   #9ca3af;
+  --color-enqueued:  var(--duradx-secondary-light);
+  --color-running:   var(--duradx-secondary-light);
+  --color-success:   #4ade80;
+  --color-error:     #f87171;
+  --color-cancelled: #fb923c;
+  --color-retrying:  #facc15;
+
+  --color-bg-primary:   var(--duradx-dark);
+  --color-bg-secondary: var(--duradx-surface);
+  --color-bg-tertiary:  var(--duradx-surface-light);
+
+  --color-text-primary:   #f1f5f9;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted:     #94a3b8;
+
+  --color-border:       var(--duradx-surface-light);
+  --color-border-hover: var(--duradx-gray-600);
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.2);
+}
+
+/* ============================================================
+   Base Styles
+   ============================================================ */
+html {
+  font-family: var(--duradx-font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  min-height: 100vh;
+}
+
+code, pre, kbd, samp {
+  font-family: var(--duradx-font-code);
+}
+
+/* ============================================================
+   Scrollbar Styling
+   ============================================================ */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg-tertiary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-hover);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
+}
+
+/* ============================================================
+   Focus Styles — brand violet ring
+   ============================================================ */
+*:focus-visible {
+  outline: 2px solid var(--duradx-primary);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   Transition Defaults
+   ============================================================ */
+* {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+/* ============================================================
+   Brand Gradient Utility
+   ============================================================ */
+.brand-gradient {
+  background: var(--duradx-gradient-brand);
+}
+
+.brand-gradient-text {
+  background: var(--duradx-gradient-brand);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.brand-glow {
+  box-shadow: var(--duradx-shadow-glow);
+}
+
+.brand-glow-cyan {
+  box-shadow: var(--duradx-shadow-glow-cyan);
+}

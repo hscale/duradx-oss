@@ -1,0 +1,238 @@
+# User Onboarding Workflow
+#
+# This workflow handles new user registration and onboarding:
+# 1. Create user account
+# 2. Send verification email
+# 3. Wait for email verification (with timeout)
+# 4. Setup default preferences
+# 5. Create trial subscription
+# 6. Send welcome email with getting started guide
+# 7. Schedule follow-up engagement emails
+#
+# Usage:
+#   duradx workflow run --file user-onboarding.yaml --input '{"email": "user@example.com", "name": "John Doe", "plan": "trial", "source": "website"}'
+
+name: user_onboarding
+description: Complete user registration and onboarding flow
+max_retries: 5
+
+steps:
+  # Step 1: Create user account in database
+  - name: create_user
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/users"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.API_KEY}"
+      body:
+        email: "${input.email}"
+        name: "${input.name}"
+        source: "${input.source}"
+        status: "pending_verification"
+    retry:
+      max_retries: 3
+      base_interval_ms: 1000
+    timeout_ms: 10000
+
+  # Step 2: Generate verification token
+  - name: generate_token
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/auth/verification-token"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.API_KEY}"
+      body:
+        user_id: "${steps.create_user.id}"
+        type: "email_verification"
+        expires_in: 86400
+    timeout_ms: 5000
+
+  # Step 3: Send verification email
+  - name: send_verification_email
+    type: http
+    config:
+      method: POST
+      url: "https://api.sendgrid.com/v3/mail/send"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.SENDGRID_API_KEY}"
+      body:
+        personalizations:
+          - to:
+              - email: "${input.email}"
+                name: "${input.name}"
+        from:
+          email: "noreply@example.com"
+          name: "Example App"
+        template_id: "d-verification-template"
+        dynamic_template_data:
+          name: "${input.name}"
+          verification_link: "https://app.example.com/verify?token=${steps.generate_token.token}"
+    timeout_ms: 10000
+
+  # Step 4: Log verification email sent
+  - name: log_verification_sent
+    type: log
+    config:
+      level: info
+      message: "Verification email sent to ${input.email} for user ${steps.create_user.id}"
+
+  # Step 5: Wait for verification (durable sleep - survives restarts)
+  - name: wait_for_verification
+    type: sleep
+    config:
+      duration_ms: 300000  # 5 minutes initial wait
+
+  # Step 6: Check verification status
+  - name: check_verification
+    type: http
+    config:
+      method: GET
+      url: "https://api.example.com/users/${steps.create_user.id}"
+      headers:
+        Authorization: "Bearer ${env.API_KEY}"
+    timeout_ms: 5000
+
+  # Step 7: Branch based on verification status
+  - name: verification_decision
+    type: condition
+    config:
+      condition: "${steps.check_verification.status} == verified"
+      then_steps:
+        - name: log_verified
+          type: log
+          config:
+            level: info
+            message: "User ${steps.create_user.id} verified successfully"
+      else_steps:
+        - name: send_reminder
+          type: http
+          config:
+            method: POST
+            url: "https://api.sendgrid.com/v3/mail/send"
+            headers:
+              Content-Type: application/json
+              Authorization: "Bearer ${env.SENDGRID_API_KEY}"
+            body:
+              personalizations:
+                - to:
+                    - email: "${input.email}"
+              from:
+                email: "noreply@example.com"
+              template_id: "d-verification-reminder"
+              dynamic_template_data:
+                name: "${input.name}"
+                verification_link: "https://app.example.com/verify?token=${steps.generate_token.token}"
+
+  # Step 8: Setup default user preferences
+  - name: setup_preferences
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/users/${steps.create_user.id}/preferences"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.API_KEY}"
+      body:
+        notifications:
+          email: true
+          push: true
+          weekly_digest: true
+        theme: "light"
+        timezone: "UTC"
+        language: "en"
+    timeout_ms: 5000
+
+  # Step 9: Create trial subscription
+  - name: create_subscription
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/subscriptions"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.API_KEY}"
+      body:
+        user_id: "${steps.create_user.id}"
+        plan: "${input.plan}"
+        trial_days: 14
+        status: "trialing"
+    retry:
+      max_retries: 2
+      base_interval_ms: 2000
+    timeout_ms: 10000
+
+  # Step 10: Send welcome email
+  - name: send_welcome_email
+    type: http
+    config:
+      method: POST
+      url: "https://api.sendgrid.com/v3/mail/send"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.SENDGRID_API_KEY}"
+      body:
+        personalizations:
+          - to:
+              - email: "${input.email}"
+                name: "${input.name}"
+        from:
+          email: "hello@example.com"
+          name: "Example Team"
+        template_id: "d-welcome-template"
+        dynamic_template_data:
+          name: "${input.name}"
+          trial_ends: "${steps.create_subscription.trial_end_date}"
+          getting_started_url: "https://docs.example.com/getting-started"
+    timeout_ms: 10000
+
+  # Step 11: Track onboarding analytics
+  - name: track_analytics
+    type: http
+    config:
+      method: POST
+      url: "https://api.segment.io/v1/track"
+      headers:
+        Content-Type: application/json
+        Authorization: "Basic ${env.SEGMENT_WRITE_KEY}"
+      body:
+        userId: "${steps.create_user.id}"
+        event: "User Onboarded"
+        properties:
+          email: "${input.email}"
+          source: "${input.source}"
+          plan: "${input.plan}"
+          subscription_id: "${steps.create_subscription.id}"
+    timeout_ms: 5000
+
+  # Step 12: Schedule follow-up engagement workflow
+  - name: schedule_engagement
+    type: workflow
+    config:
+      workflow_name: "engagement_drip_campaign"
+      input:
+        user_id: "${steps.create_user.id}"
+        email: "${input.email}"
+        name: "${input.name}"
+        campaign: "new_user_onboarding"
+        start_delay_hours: 24
+      wait: false
+
+  # Step 13: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        user_id: "${steps.create_user.id}"
+        email: "${input.email}"
+        subscription_id: "${steps.create_subscription.id}"
+        plan: "${input.plan}"
+        trial_end_date: "${steps.create_subscription.trial_end_date}"
+        status: "onboarded"
+
+output: "${steps.build_response}"

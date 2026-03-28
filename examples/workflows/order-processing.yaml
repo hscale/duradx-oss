@@ -1,0 +1,159 @@
+# E-commerce Order Processing Workflow
+# 
+# This workflow handles the complete order lifecycle:
+# 1. Validate order data
+# 2. Check inventory availability
+# 3. Process payment
+# 4. Reserve inventory
+# 5. Send confirmation email
+# 6. Schedule fulfillment
+#
+# Usage:
+#   duradx workflow run --file order-processing.yaml --input '{"order_id": "ORD-12345", "customer_id": "CUST-001", "items": [{"sku": "PROD-A", "qty": 2, "price": 29.99}], "payment": {"method": "stripe", "token": "tok_xxx"}}'
+
+name: order_processing
+description: Complete e-commerce order processing with payment and fulfillment
+max_retries: 3
+
+steps:
+  # Step 1: Validate order structure
+  - name: validate_order
+    type: transform
+    config:
+      output:
+        order_id: "${input.order_id}"
+        customer_id: "${input.customer_id}"
+        items: "${input.items}"
+        total_amount: "${input.total_amount}"
+        validated: true
+        validated_at: "${input.timestamp}"
+
+  # Step 2: Check inventory for all items
+  - name: check_inventory
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/inventory/check"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.INVENTORY_API_KEY}"
+      body:
+        order_id: "${steps.validate_order.order_id}"
+        items: "${steps.validate_order.items}"
+    retry:
+      max_retries: 3
+      base_interval_ms: 1000
+      backoff_factor: 2.0
+    timeout_ms: 10000
+
+  # Step 3: Branch based on inventory availability
+  - name: inventory_decision
+    type: condition
+    config:
+      condition: "${steps.check_inventory.available} == true"
+      then_steps:
+        - name: log_inventory_ok
+          type: log
+          config:
+            level: info
+            message: "Inventory available for order ${steps.validate_order.order_id}"
+      else_steps:
+        - name: log_inventory_fail
+          type: log
+          config:
+            level: warn
+            message: "Inventory unavailable for order ${steps.validate_order.order_id}"
+        
+        - name: notify_customer_backorder
+          type: http
+          config:
+            method: POST
+            url: "https://api.example.com/notifications/email"
+            headers:
+              Content-Type: application/json
+            body:
+              to: "${input.customer_email}"
+              template: "backorder_notification"
+              data:
+                order_id: "${steps.validate_order.order_id}"
+
+  # Step 4: Process payment via Stripe
+  - name: process_payment
+    type: http
+    config:
+      method: POST
+      url: "https://api.stripe.com/v1/charges"
+      headers:
+        Content-Type: application/x-www-form-urlencoded
+        Authorization: "Bearer ${env.STRIPE_SECRET_KEY}"
+      body:
+        amount: "${steps.validate_order.total_amount}"
+        currency: "usd"
+        source: "${input.payment.token}"
+        description: "Order ${steps.validate_order.order_id}"
+        metadata:
+          order_id: "${steps.validate_order.order_id}"
+          customer_id: "${steps.validate_order.customer_id}"
+    retry:
+      max_retries: 2
+      base_interval_ms: 2000
+    timeout_ms: 30000
+
+  # Step 5: Reserve inventory after successful payment
+  - name: reserve_inventory
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/inventory/reserve"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.INVENTORY_API_KEY}"
+      body:
+        order_id: "${steps.validate_order.order_id}"
+        items: "${steps.validate_order.items}"
+        payment_id: "${steps.process_payment.id}"
+    timeout_ms: 10000
+
+  # Step 6: Send order confirmation email
+  - name: send_confirmation
+    type: http
+    config:
+      method: POST
+      url: "https://api.example.com/notifications/email"
+      headers:
+        Content-Type: application/json
+        Authorization: "Bearer ${env.EMAIL_API_KEY}"
+      body:
+        to: "${input.customer_email}"
+        template: "order_confirmation"
+        data:
+          order_id: "${steps.validate_order.order_id}"
+          items: "${steps.validate_order.items}"
+          total: "${steps.validate_order.total_amount}"
+          payment_id: "${steps.process_payment.id}"
+
+  # Step 7: Schedule fulfillment (async handoff to warehouse)
+  - name: schedule_fulfillment
+    type: workflow
+    config:
+      workflow_name: "fulfillment_workflow"
+      input:
+        order_id: "${steps.validate_order.order_id}"
+        items: "${steps.validate_order.items}"
+        reservation_id: "${steps.reserve_inventory.reservation_id}"
+        priority: "normal"
+      wait: false
+
+  # Step 8: Build final response
+  - name: build_response
+    type: transform
+    config:
+      output:
+        success: true
+        order_id: "${steps.validate_order.order_id}"
+        payment_id: "${steps.process_payment.id}"
+        reservation_id: "${steps.reserve_inventory.reservation_id}"
+        status: "confirmed"
+        message: "Order processed successfully"
+
+output: "${steps.build_response}"
